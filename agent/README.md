@@ -73,6 +73,22 @@ survit aux reboots caméra, coupures Wi-Fi et crashs.
   (SQLite) et rejoués à la reconnexion avec backoff exponentiel.
 - Empreinte visée : ~1 cœur CPU, < 500 Mo RAM (bornés par systemd).
 
+## Import d'un enregistrement (sans caméra)
+
+Pas de caméra sur place ? Laisser un téléphone enregistrer (Dictaphone), puis
+passer le fichier dans la même détection que le live :
+
+```bash
+./venv/bin/python import_recording.py session.m4a --dry-run          # analyse seule
+./venv/bin/python import_recording.py session.m4a                    # début = date du fichier
+./venv/bin/python import_recording.py session.m4a --start 14:30 --end 15:30
+```
+
+Crée la session (ou réutilise celle qui couvre la plage), insère les épisodes
+et uploade un clip audio par épisode. S'arrête si des épisodes existent déjà
+sur la plage (`--replace` pour les remplacer). Sur macOS / Python ≥ 3.12 :
+`pip install ai-edge-litert` à la place de `tflite-runtime`.
+
 ## Tests
 
 ```bash
@@ -91,4 +107,5 @@ vote de famille (bark/howl/whine), stats de confiance.
 | `uploader.py` | file SQLite + envoi PostgREST (service key) |
 | `ubuntu-agent.service` | unité systemd (`Restart=always`, limites CPU/RAM) |
 | `run.bat` | fallback Windows |
+| `import_recording.py` | import a posteriori d'un enregistrement audio (session + épisodes) |
 | `download_model.sh` | récupère `yamnet.tflite` + table des classes |

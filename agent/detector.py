@@ -445,14 +445,18 @@ class YamnetClassifier:
             from tflite_runtime.interpreter import Interpreter
         except ImportError:
             try:
-                import tensorflow as tf
+                # Successeur de tflite-runtime (wheels Python 3.12+, macOS).
+                from ai_edge_litert.interpreter import Interpreter
+            except ImportError:
+                try:
+                    import tensorflow as tf
 
-                Interpreter = tf.lite.Interpreter  # module lazy : pas de from-import
-            except ImportError as exc:
-                raise RuntimeError(
-                    "Ni tflite-runtime ni tensorflow ne sont installés. "
-                    "pip install tflite-runtime (ou tensorflow)."
-                ) from exc
+                    Interpreter = tf.lite.Interpreter  # module lazy : pas de from-import
+                except ImportError as exc:
+                    raise RuntimeError(
+                        "Aucun interpréteur TFLite installé. "
+                        "pip install tflite-runtime (ou ai-edge-litert, ou tensorflow)."
+                    ) from exc
         return Interpreter(model_path=model_path)
 
     @staticmethod
