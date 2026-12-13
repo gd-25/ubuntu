@@ -1,5 +1,5 @@
-// Règles de notification déclenchées à chaque épisode inséré.
-// Partagé entre notify-rules (webhook DB) et ingest-episode (ingestion directe).
+// Notification rules triggered on every inserted episode.
+// Shared by notify-rules (DB webhook) and ingest-episode (direct ingestion).
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { formatDuration, sendExpoPush } from "./push.ts";
@@ -38,7 +38,7 @@ async function ownerTokens(
   return (tokens ?? []).map((t) => t.expo_token);
 }
 
-/** Anti-spam : true si une notif de cette règle est partie il y a moins de 10 min. */
+/** Anti-spam: true if a notification for this rule went out less than 10 min ago. */
 async function recentlyNotified(
   supabase: SupabaseClient,
   rule: string,
@@ -66,7 +66,7 @@ async function logNotification(
   });
 }
 
-/** Applique les règles de notif à un épisode inséré ou étendu (live). */
+/** Applies the notification rules to an inserted or extended (live) episode. */
 export async function applyNotifyRules(
   supabase: SupabaseClient,
   episode: EpisodeRecord,
@@ -83,7 +83,7 @@ export async function applyNotifyRules(
     (Deno.env.get("NOTIFY_FIRST_EPISODE") ?? "true").toLowerCase() !== "false";
   const verb = KIND_VERB[episode.kind] ?? "vocalise";
 
-  // Règle 1 : épisode long (> N minutes).
+  // Rule 1: long episode (> N minutes).
   if (durationSeconds >= minMinutes * 60) {
     if (!(await recentlyNotified(supabase, "long_episode", episode.dog_id))) {
       const tokens = await ownerTokens(supabase, episode.dog_id);
@@ -97,7 +97,7 @@ export async function applyNotifyRules(
     }
   }
 
-  // Règle 2 : premier épisode d'une session (optionnelle, INSERT seulement).
+  // Rule 2: first episode of a session (optional, INSERT only).
   if (notifyFirst && allowFirstEpisode && episode.session_id) {
     const { count } = await supabase
       .from("vocal_episodes")

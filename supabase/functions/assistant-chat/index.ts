@@ -1,21 +1,21 @@
-// assistant-chat — l'expert canin de l'app. Reçoit un message utilisateur,
-// assemble le contexte (fiche d'Ubuntu, mémoires pertinentes, résumé des
-// sessions récentes), boucle avec Mistral en tool calling et streame la
-// réponse en SSE vers l'app.
+// assistant-chat: the app's dog expert. Receives a user message,
+// assembles the context (Ubuntu's profile, relevant memories, summary of
+// recent sessions), loops with Mistral in tool calling and streams the
+// answer as SSE to the app.
 //
-// Appel côté app : POST { dog_id, conversation_id?, message, author }
-// avec le JWT utilisateur (verify_jwt = true, la RLS scope toutes les
-// lectures/écritures). Événements SSE émis :
+// Called from the app: POST { dog_id, conversation_id?, message, author }
+// with the user JWT (verify_jwt = true, RLS scopes all reads/writes).
+// SSE events emitted:
 //   meta   {conversation_id, user_message_id}
-//   status {label}                    — outil en cours, pour l'UI
-//   delta  {text}                     — texte de la réponse au fil de l'eau
-//   done   {message}                  — ligne assistant_messages finale
+//   status {label}                    — tool running, for the UI
+//   delta  {text}                     — answer text as it streams
+//   done   {message}                  — final assistant_messages row
 //   error  {message}
 //
-// Les écritures de données du foyer passent par le tool propose_entries :
-// l'assistant PROPOSE, l'app affiche une carte de validation et c'est
-// l'utilisateur qui insère (RLS) — l'assistant n'écrit jamais dans
-// activities directement.
+// Writes of household data go through the propose_entries tool:
+// the assistant PROPOSES, the app shows a validation card and the user
+// is the one who inserts (RLS); the assistant never writes to
+// activities directly.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -40,7 +40,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
 };
 
-// ---------------------------------------------------------------- heure de Paris
+// ---------------------------------------------------------------- Paris time
 
 function fmtParis(iso: string | null | undefined, withSeconds = false): string {
   if (!iso) return "?";
@@ -78,7 +78,7 @@ function parisOffsetMs(date: Date): number {
   return asUtc - date.getTime();
 }
 
-/** "2026-08-19T08:15" (heure de Paris, sans fuseau) → ISO UTC. */
+/** "2026-08-19T08:15" (Paris time, no time zone) → ISO UTC. */
 function parisToUtc(value: string): string | null {
   if (/([zZ]|[+-]\d{2}:?\d{2})$/.test(value)) {
     const d = new Date(value);
@@ -344,8 +344,8 @@ interface ProposalTrim {
 
 type ProposalOp = ProposalEntry | ProposalChange | ProposalTrim;
 
-/** Champs modifiables par table via propose_changes ('ts' = heure de Paris
- * naïve à convertir en UTC, 'raw' = valeur passée telle quelle). */
+/** Editable fields per table via propose_changes ('ts' = naive Paris time
+ * to convert to UTC, 'raw' = value passed as is). */
 const UPDATABLE_FIELDS: Record<string, Record<string, "ts" | "raw">> = {
   sessions: {
     started_at: "ts", ended_at: "ts", notes: "raw", solitude_type: "raw",
@@ -377,7 +377,7 @@ const TOOL_STATUS: Record<string, string> = {
   propose_session_trim: "Prépare l'ajustement de la session…",
 };
 
-// --------------------------------------------------------------- exécution tools
+// --------------------------------------------------------------- tool execution
 
 async function runTool(
   db: SupabaseClient,
@@ -658,8 +658,8 @@ async function runTool(
         rejected.push(`${table || "?"} (table invalide)`);
         continue;
       }
-      // Jamais d'id deviné : il doit venir des outils de lecture, et la
-      // ligne doit exister (la RLS garantit au passage qu'elle est au foyer).
+      // Never a guessed id: it must come from the read tools, and the
+      // row must exist (RLS also guarantees it belongs to the household).
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rowId)) {
         rejected.push(
           `${table} (id "${rowId.slice(0, 20)}" invalide — récupère l'id réel via get_activities/get_sessions/get_session_detail avant de proposer)`,
@@ -738,7 +738,7 @@ async function runTool(
   return `Outil inconnu : ${name}`;
 }
 
-// ------------------------------------------------------------ contexte système
+// ------------------------------------------------------------ system context
 
 async function buildSystemPrompt(
   db: SupabaseClient,
@@ -816,7 +816,7 @@ RÈGLES :
 - RAPPEL FORMAT : jamais de markdown. Pas de **gras**, pas de *italique*, pas de ## titres, pas de tableaux — la police pixel de l'app affiche les astérisques tels quels. Texte brut, tirets simples pour les listes.`;
 }
 
-// ------------------------------------------------------------- tâches d'arrière-plan
+// ------------------------------------------------------------- background tasks
 
 async function generateTitle(db: SupabaseClient, conversationId: string, userMessage: string) {
   try {
@@ -835,7 +835,7 @@ async function generateTitle(db: SupabaseClient, conversationId: string, userMes
       await db.from("assistant_conversations").update({ title: title.slice(0, 80) }).eq("id", conversationId);
     }
   } catch (e) {
-    console.error("titre :", e);
+    console.error("title:", e);
   }
 }
 
@@ -890,7 +890,7 @@ async function extractMemories(
       })),
     );
   } catch (e) {
-    console.error("extraction mémoire :", e);
+    console.error("memory extraction:", e);
   }
 }
 
@@ -911,7 +911,7 @@ Deno.serve(async (req) => {
     { global: { headers: { Authorization: req.headers.get("Authorization")! } } },
   );
 
-  // La RLS ne renvoie le chien qu'à ses membres : sert aussi de contrôle d'accès.
+  // RLS only returns the dog to its members: this doubles as access control.
   const { data: dog } = await db.from("dogs").select("id, name").eq("id", dog_id).maybeSingle();
   if (!dog) return Response.json({ error: "chien introuvable" }, { status: 404, headers: CORS });
 
@@ -923,7 +923,7 @@ Deno.serve(async (req) => {
       };
 
       (async () => {
-        // Conversation : existante ou créée à la volée.
+        // Conversation: existing or created on the fly.
         let convId = conversation_id as string | undefined;
         let isNewConversation = false;
         if (convId) {
@@ -945,7 +945,7 @@ Deno.serve(async (req) => {
           isNewConversation = true;
         }
 
-        // Historique AVANT d'insérer le nouveau message.
+        // History BEFORE inserting the new message.
         const { data: historyDesc } = await db
           .from("assistant_messages")
           .select("role, content, author")
@@ -1017,7 +1017,7 @@ Deno.serve(async (req) => {
             try {
               args = JSON.parse(call.function.arguments || "{}");
             } catch {
-              // arguments illisibles : l'outil recevra un objet vide
+              // unreadable arguments: the tool will get an empty object
             }
             let result: string;
             try {
@@ -1034,8 +1034,8 @@ Deno.serve(async (req) => {
           }
         }
 
-        // Le modèle rappelle parfois le même tool dans un tour suivant :
-        // on ne garde qu'un exemplaire de chaque opération identique.
+        // The model sometimes calls the same tool again in a later turn:
+        // keep only one copy of each identical operation.
         const proposals = [
           ...new Map(pendingProposals.map((p) => [JSON.stringify(p), p])).values(),
         ];
@@ -1070,7 +1070,7 @@ Deno.serve(async (req) => {
         );
       })()
         .catch((e) => {
-          console.error("assistant-chat :", e);
+          console.error("assistant-chat:", e);
           send("error", { message: e instanceof Error ? e.message : String(e) });
         })
         .finally(() => controller.close());

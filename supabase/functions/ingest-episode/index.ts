@@ -1,9 +1,9 @@
-// ingest-episode — ingestion d'un épisode par l'agent (alternative recommandée
-// à l'écriture REST directe) : validation + rattachement session (via trigger
-// Postgres) + application des règles de notification, en un seul appel.
+// ingest-episode: episode ingestion by the agent (recommended alternative
+// to writing via REST directly): validation + session attachment (via Postgres
+// trigger) + notification rules, in a single call.
 //
-// L'agent l'appelle avec le header x-agent-secret (secret partagé, distinct de
-// la service key). Déployer avec :
+// The agent calls it with the x-agent-secret header (shared secret, separate from
+// the service key). Deploy with:
 //   supabase functions deploy ingest-episode --no-verify-jwt
 //   supabase secrets set AGENT_SECRET=...
 

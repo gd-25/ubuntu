@@ -1,9 +1,9 @@
--- Épisodes live : l'agent insère l'épisode dès son début puis l'étend.
--- peak_rms = volume max (RMS 0..1) produit pendant l'épisode — la variable
--- qui intéresse vraiment (l'intensité), plus que la famille bark/howl/whine.
+-- Live episodes: the agent inserts the episode as soon as it starts, then extends it.
+-- peak_rms = max volume (RMS 0..1) produced during the episode, the variable
+-- that really matters (intensity), more than the bark/howl/whine family.
 alter table public.vocal_episodes add column if not exists peak_rms real;
 
--- NB : le webhook de notification (fonction notify_rules_webhook + triggers)
--- vit uniquement sur le projet hébergé (il contient le secret du webhook).
--- Avec les épisodes live, il écoute aussi l'UPDATE qui fait franchir à
--- l'épisode le seuil des 3 minutes (règle « épisode prolongé »).
+-- Note: the notification webhook (notify_rules_webhook function + triggers)
+-- only lives on the hosted project (it holds the webhook secret).
+-- With live episodes, it also listens to the UPDATE that takes the episode
+-- past the 3-minute threshold ("long episode" rule).

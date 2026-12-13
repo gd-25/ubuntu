@@ -1,11 +1,11 @@
-// Edge Function pour le widget iOS : trois actions protégées par un secret
-// statique (WIDGET_SECRET) car le widget ne peut pas rafraîchir un JWT
-// utilisateur (même modèle qu'AGENT_SECRET pour l'agent Python).
-//   - walk   : enregistre une balade de 15 min (démarrée il y a 5 min)
-//   - solo   : démarre une session de solitude (409 si déjà en cours)
-//   - status : session en cours (durée + % calme) + dernière balade
-// Déployée avec verify_jwt=false ; service role → RLS contournée, d'où le
-// secret obligatoire.
+// Edge Function for the iOS widget: three actions protected by a static
+// secret (WIDGET_SECRET) because the widget cannot refresh a user JWT
+// (same model as AGENT_SECRET for the Python agent).
+//   - walk   : records a 15 min walk (started 5 min ago)
+//   - solo   : starts an alone session (409 if one is already running)
+//   - status : current session (duration + % calm) + last walk
+// Deployed with verify_jwt=false; service role → RLS bypassed, hence the
+// mandatory secret.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const supabase = createClient(
@@ -63,8 +63,8 @@ Deno.serve(async (req) => {
       .limit(1);
     if (openError) return json({ error: openError.message }, 500);
     if (open.length > 0) return json({ error: 'already_active' }, 409);
-    // Départ « inconnu » depuis le widget : departure_state/type et
-    // human_location restent null, éditables ensuite dans la fiche session.
+    // "Unknown" departure from the widget: departure_state/type and
+    // human_location stay null, editable later on the session screen.
     const { data, error } = await supabase
       .from('sessions')
       .insert({
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
     let session = null;
     const openSession = sessions[0];
     if (openSession) {
-      // La vue calcule le % calme des sessions en cours avec now().
+      // The view computes the % calm of running sessions with now().
       const { data: summary } = await supabase
         .from('session_summaries')
         .select('calm_percent')

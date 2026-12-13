@@ -1,14 +1,14 @@
--- Épisodes « écartés » : faux positifs de YAMNet (marqué aboiement alors
--- que non). On les GARDE en base avec leur clip (futur jeu de données pour
--- affiner l'algo), mais ils sortent des stats et de la frise.
+-- "Dismissed" episodes: YAMNet false positives (flagged as a bark when it
+-- was not). They are KEPT in the database with their clip (a future dataset to
+-- refine the algorithm), but they leave the stats and the timeline.
 alter table public.vocal_episodes add column dismissed boolean not null default false;
 
--- Le propriétaire ET les membres peuvent écarter/restaurer un épisode de
--- l'agent (les manuels se suppriment, eux).
+-- The owner AND the members can dismiss/restore an agent episode
+-- (manual ones are deleted instead).
 create policy vocal_episodes_member_dismiss on public.vocal_episodes
   for update using (public.is_dog_member(dog_id)) with check (public.is_dog_member(dog_id));
 
--- La vue exclut les épisodes écartés de toutes les statistiques.
+-- The view excludes dismissed episodes from all statistics.
 create or replace view public.session_summaries as
  select s.id as session_id,
     s.dog_id,

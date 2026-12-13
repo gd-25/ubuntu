@@ -1,9 +1,9 @@
-// assistant-transcribe — dictée vocale du chat : reçoit un petit audio
-// (m4a expo-audio encodé en base64), le transcrit via Voxtral et renvoie
-// le texte. L'app affiche la transcription dans le champ de saisie pour
-// relecture avant envoi.
+// assistant-transcribe: voice dictation for the chat. Receives a short audio
+// (expo-audio m4a encoded as base64), transcribes it via Voxtral and returns
+// the text. The app shows the transcript in the input field for
+// review before sending.
 //
-// Appel côté app : POST { audio_base64, filename? } avec le JWT (verify_jwt).
+// Called from the app: POST { audio_base64, filename? } with the JWT (verify_jwt).
 
 import { transcribe } from "../_shared/mistral.ts";
 
@@ -12,7 +12,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
 };
 
-/** ~10 Mo d'audio décodé max (largement assez pour quelques minutes de dictée). */
+/** ~10 MB of decoded audio max (plenty for a few minutes of dictation). */
 const MAX_BYTES = 10 * 1024 * 1024;
 
 Deno.serve(async (req) => {
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     const text = await transcribe(new Blob([bytes]), name);
     return Response.json({ text }, { headers: CORS });
   } catch (e) {
-    console.error("assistant-transcribe :", e);
+    console.error("assistant-transcribe:", e);
     return Response.json(
       { error: e instanceof Error ? e.message : String(e) },
       { status: 500, headers: CORS },

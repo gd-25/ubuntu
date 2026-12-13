@@ -1,10 +1,10 @@
--- Objets déplaçables sur le plan (tapis d'Ubuntu, panier), type de repas,
--- position du panier associée aux nuits.
+-- Movable objects on the floor plan (Ubuntu's mat, bed), meal type,
+-- bed position attached to nights.
 
 -- ------------------------------------------------------ object_positions
 
--- Position exacte (unités carte) des objets déplaçables, synchronisée
--- entre les téléphones comme avatar_positions.
+-- Exact position (map units) of movable objects, synced
+-- between phones like avatar_positions.
 create table public.object_positions (
   dog_id uuid not null references public.dogs (id) on delete cascade,
   object text not null check (object in ('mat', 'basket')),
@@ -28,13 +28,13 @@ alter table public.object_positions replica identity full;
 
 -- ----------------------------------------------------------- activities
 
--- Repas : croquettes / pâté / autre.
+-- Meal: kibble / wet food / other.
 alter table public.activities
   add column meal_kind text check (meal_kind in ('kibble', 'pate', 'other'));
 
 -- ---------------------------------------------------------------- nights
 
--- Où était le panier cette nuit-là (variable de généralisation du dodo).
+-- Where the bed was that night (sleep generalization variable).
 alter table public.nights add column basket_x numeric;
 alter table public.nights add column basket_y numeric;
 alter table public.nights add column basket_space text;

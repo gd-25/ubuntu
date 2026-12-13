@@ -1,15 +1,15 @@
-// close-session — appelée par l'app à la fin d'une session.
-// Clôt la session, calcule le résumé et envoie la notif récap, ex. :
+// close-session: called by the app at the end of a session.
+// Closes the session, computes the summary and sends the recap notification, e.g.:
 // "Milo est resté seul 2 h 10, il a vocalisé 14 min sur 8 épisodes."
 //
-// Appel côté app : supabase.functions.invoke('close-session', { body: { session_id } })
-// (JWT utilisateur vérifié : déployer SANS --no-verify-jwt.)
+// Called from the app: supabase.functions.invoke('close-session', { body: { session_id } })
+// (user JWT verified: deploy WITHOUT --no-verify-jwt.)
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { formatDuration, sendExpoPush } from "../_shared/push.ts";
 
-/** Écart fin de session ↔ dernier épisode sous lequel on considère être
- * rentré pendant/juste après une vocalise. */
+/** Gap between session end ↔ last episode below which we consider we
+ * came back during/right after a vocalization. */
 const RETURN_SILENCE_THRESHOLD_MS = 30_000;
 
 Deno.serve(async (req) => {
@@ -18,8 +18,8 @@ Deno.serve(async (req) => {
     return Response.json({ error: "session_id requis" }, { status: 400 });
   }
 
-  // Client "utilisateur" : les policies RLS garantissent qu'on ne peut clore
-  // que ses propres sessions.
+  // "User" client: RLS policies guarantee one can only close
+  // one's own sessions.
   const userClient = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_ANON_KEY")!,
@@ -40,10 +40,10 @@ Deno.serve(async (req) => {
     );
   }
 
-  // « Rentré sur silence » calculé, pas saisi : la session se termine à
-  // l'ouverture de la porte. Si le dernier épisode vocal s'est terminé
-  // moins de 30 s avant la fin (ou déborde dessus), on est rentré
-  // pendant/juste après une vocalise.
+  // "Came back on silence" is computed, not entered: the session ends when
+  // the door opens. If the last vocal episode ended
+  // less than 30 s before the end (or overlaps it), we came back
+  // during/right after a vocalization.
   const { data: lastEpisode } = await userClient
     .from("vocal_episodes")
     .select("ended_at")
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
     .eq("id", session.dog_id)
     .single();
 
-  // Récap push.
+  // Push recap.
   const name = dog?.name ?? "Le chien";
   const aloneSeconds =
     (Date.parse(session.ended_at) - Date.parse(session.started_at)) / 1000;

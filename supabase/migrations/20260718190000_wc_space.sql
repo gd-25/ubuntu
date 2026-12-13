@@ -1,4 +1,4 @@
--- Plan précis de l'appartement : le WC devient un espace à part entière.
+-- Precise apartment floor plan: the WC becomes a space of its own.
 
 alter table public.avatar_positions
   drop constraint avatar_positions_space_check;

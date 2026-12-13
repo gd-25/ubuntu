@@ -1,6 +1,6 @@
--- Notes de journée du Journal : un texte libre par jour (ex. où était
--- Ubuntu s'il n'était pas à la maison). Éditées via le crayon à côté de
--- chaque jour, reprises dans l'export texte pour LLM.
+-- Journal day notes: one free text per day (e.g. where Ubuntu was
+-- if he was not at home). Edited via the pencil next to
+-- each day, included in the text export for LLMs.
 
 create table public.day_notes (
   id uuid primary key default gen_random_uuid(),

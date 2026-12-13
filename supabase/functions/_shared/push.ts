@@ -1,4 +1,4 @@
-// Envoi de notifications via l'API Expo Push (pas de FCM/APNs direct).
+// Sends notifications via the Expo Push API (no direct FCM/APNs).
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
@@ -13,7 +13,7 @@ export async function sendExpoPush(
   message: PushMessage,
 ): Promise<void> {
   if (tokens.length === 0) {
-    console.warn("sendExpoPush: aucun token push enregistré");
+    console.warn("sendExpoPush: no push token registered");
     return;
   }
   const payload = tokens.map((to) => ({
@@ -29,7 +29,7 @@ export async function sendExpoPush(
     body: JSON.stringify(payload),
   });
   if (!resp.ok) {
-    console.error("Expo push a échoué:", resp.status, await resp.text());
+    console.error("Expo push failed:", resp.status, await resp.text());
     return;
   }
   const result = await resp.json();

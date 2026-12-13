@@ -1,11 +1,11 @@
--- Comptes famille : Fiona a son propre compte, associé à son avatar. Un
--- chien est partagé entre son propriétaire (Greg) et les membres listés
--- dans dog_members (avec l'avatar de chacun). Toutes les policies gagnent
--- un chemin « membre » en plus du chemin « propriétaire » existant.
+-- Family accounts: Fiona has her own account, linked to her avatar. A
+-- dog is shared between its owner (Greg) and the members listed
+-- in dog_members (with each one's avatar). Every policy gains
+-- a "member" path in addition to the existing "owner" path.
 
--- ------------------------------------------------ Où est l'humain (SOLO)
--- Choisi dans le mini-picker juste après le départ : couloir / en bas de
--- l'immeuble / vraiment dehors.
+-- --------------------------------------------- Where the human is (SOLO)
+-- Chosen in the mini-picker right after departure: hallway / downstairs /
+-- really outside.
 alter table public.sessions add column human_location text
   check (human_location in ('couloir', 'en_bas', 'dehors'));
 
@@ -20,7 +20,7 @@ create table public.dog_members (
 
 alter table public.dog_members enable row level security;
 
--- Un membre lit sa propre ligne ; le propriétaire gère la liste.
+-- A member reads their own row; the owner manages the list.
 create policy dog_members_self_read on public.dog_members
   for select using (
     user_id = auth.uid()
@@ -33,8 +33,8 @@ create policy dog_members_owner_write on public.dog_members
     exists (select 1 from public.dogs d where d.id = dog_members.dog_id and d.owner_id = auth.uid())
   );
 
--- SECURITY DEFINER : évite la récursion de RLS (la policy de dogs appelle
--- cette fonction qui relit dogs) — le owner de la fonction bypasse la RLS.
+-- SECURITY DEFINER: avoids RLS recursion (the dogs policy calls
+-- this function, which reads dogs again); the function owner bypasses RLS.
 create or replace function public.is_dog_member(dog uuid)
 returns boolean
 language sql
@@ -46,7 +46,7 @@ as $$
       or exists (select 1 from dog_members m where m.dog_id = dog and m.user_id = auth.uid());
 $$;
 
--- ------------------------------------- Chemin « membre » sur chaque table
+-- ------------------------------------------- "member" path on every table
 create policy dogs_member_read on public.dogs
   for select using (public.is_dog_member(id));
 
@@ -93,7 +93,7 @@ create policy vocal_episodes_member_insert_manual on public.vocal_episodes
 create policy vocal_episodes_member_delete_manual on public.vocal_episodes
   for delete using (source = 'manual' and public.is_dog_member(dog_id));
 
--- Clips vidéo : lecture pour les membres aussi ({dog_id}/{episode_id}.mp4).
+-- Video clips: read access for members too ({dog_id}/{episode_id}.mp4).
 create policy clips_member_read on storage.objects
   for select using (
     bucket_id = 'clips'
