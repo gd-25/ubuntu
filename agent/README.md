@@ -73,6 +73,22 @@ survit aux reboots caméra, coupures Wi-Fi et crashs.
   (SQLite) et rejoués à la reconnexion avec backoff exponentiel.
 - Empreinte visée : ~1 cœur CPU, < 500 Mo RAM (bornés par systemd).
 
+## Importing a recording (no camera)
+
+No camera on site? Let a phone record the session (Voice Memos), then run the
+file through the same detection as the live agent:
+
+```bash
+./venv/bin/python import_recording.py session.m4a --dry-run          # analysis only
+./venv/bin/python import_recording.py session.m4a                    # start = file date
+./venv/bin/python import_recording.py session.m4a --start 14:30 --end 15:30
+```
+
+Creates the session (or reuses the one covering the range), inserts the
+episodes and uploads one audio clip per episode. Stops if episodes already
+exist in the range (`--replace` to replace them). On macOS / Python ≥ 3.12:
+`pip install ai-edge-litert` instead of `tflite-runtime`.
+
 ## Tests
 
 ```bash
@@ -91,4 +107,5 @@ vote de famille (bark/howl/whine), stats de confiance.
 | `uploader.py` | file SQLite + envoi PostgREST (service key) |
 | `ubuntu-agent.service` | unité systemd (`Restart=always`, limites CPU/RAM) |
 | `run.bat` | fallback Windows |
+| `import_recording.py` | after-the-fact import of an audio recording (session + episodes) |
 | `download_model.sh` | récupère `yamnet.tflite` + table des classes |
