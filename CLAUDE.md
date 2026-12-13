@@ -14,6 +14,18 @@ Every piece of work has a ticket in the Notion roadmap **Ubuntu › Roadmap**
   Done once merged.
 - Spotted something out of scope? Create a new ticket instead of widening the PR.
 
+## Session titles (cloud sessions)
+
+Each chat is renamed with `set_session_title` to
+`<emoji> <3-5 English keywords> (UBU-<n>)`, e.g. `🎙️ Recording import (UBU-1)`.
+
+- ✅ only once the PR is merged AND the change is live (app: EAS update or build
+  shipped; agent: pulled on the PC; backend: migration or function deployed).
+- ⚠️ while blocked or waiting on the user; back to the topic emoji when work resumes.
+- Any other emoji illustrates the work. A new, unrelated task gets its own ticket
+  and a new title.
+- Enforced by `.claude/hooks/session-title.py` (wired in `.claude/settings.json`).
+
 ## Language
 
 - English for everything written in the repo and around it: code, identifiers,

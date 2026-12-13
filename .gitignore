@@ -19,8 +19,11 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Personal tooling (Claude skills, local MCP): never in the public repo
-.claude/
+# Personal tooling (Claude skills, local MCP): never in the public repo.
+# Shared project config is the exception: settings.json and hooks/.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
 
 # Misc
 .DS_Store
