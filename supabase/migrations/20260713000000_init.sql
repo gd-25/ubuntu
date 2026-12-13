@@ -1,5 +1,5 @@
--- UBUNTU — Dog Alone Monitor : schéma initial.
--- Un seul utilisateur au départ, mais schéma multi-user propre (auth.users).
+-- UBUNTU — Dog Alone Monitor: initial schema.
+-- A single user at first, but a clean multi-user schema (auth.users).
 
 create extension if not exists pgcrypto;
 
@@ -23,8 +23,8 @@ create table public.sessions (
 
 create table public.vocal_episodes (
   id uuid primary key default gen_random_uuid(),
-  -- Rattaché automatiquement à la session ouverte par trigger (voir plus bas) ;
-  -- reste null si le chien vocalise hors session (donnée conservée volontairement).
+  -- Attached automatically to the open session by a trigger (see below);
+  -- stays null if the dog vocalizes outside a session (data kept on purpose).
   session_id uuid references public.sessions (id) on delete set null,
   dog_id uuid not null references public.dogs (id) on delete cascade,
   started_at timestamptz not null,
@@ -52,7 +52,7 @@ create table public.push_tokens (
   created_at timestamptz not null default now()
 );
 
--- Journal des notifications envoyées (anti-spam : max 1 notif / 10 min / règle).
+-- Log of sent notifications (anti-spam: max 1 notification / 10 min / rule).
 create table public.notification_log (
   id bigint generated always as identity primary key,
   rule text not null,
@@ -67,12 +67,12 @@ create index vocal_episodes_session_idx on public.vocal_episodes (session_id);
 create index agent_heartbeats_dog_at_idx on public.agent_heartbeats (dog_id, at desc);
 create index notification_log_rule_idx on public.notification_log (rule, dog_id, sent_at desc);
 
--- ------------------------------------------------- rattachement à la session
+-- -------------------------------------------------- attaching to the session
 
--- L'agent envoie les épisodes sans session_id (il ne sait pas si une session
--- est ouverte). On rattache l'épisode à la session couvrant son début —
--- par PLAGE TEMPORELLE, pas seulement les sessions ouvertes : un épisode
--- arrive souvent après la clôture (délai de fusion ~5 s, file offline).
+-- The agent sends episodes without a session_id (it does not know whether a
+-- session is open). The episode is attached to the session covering its start,
+-- by TIME RANGE, not only open sessions: an episode often arrives after the
+-- session is closed (merge delay ~5 s, offline queue).
 create function public.attach_episode_to_session()
 returns trigger
 language plpgsql
@@ -97,7 +97,7 @@ create trigger vocal_episodes_attach_session
 before insert on public.vocal_episodes
 for each row execute function public.attach_episode_to_session();
 
--- ---------------------------------------------------------------- vue résumé
+-- -------------------------------------------------------------- summary view
 
 create view public.session_summaries
 with (security_invoker = true) as
@@ -114,7 +114,7 @@ select
   coalesce(sum(extract(epoch from e.ended_at - e.started_at)) filter (where e.kind = 'howl'), 0)::real as howl_seconds,
   coalesce(sum(extract(epoch from e.ended_at - e.started_at)) filter (where e.kind = 'whine'), 0)::real as whine_seconds,
   coalesce(max(extract(epoch from e.ended_at - e.started_at)), 0)::real as longest_episode_seconds,
-  -- Métrique clé anxiété de séparation : délai avant la première vocalise.
+  -- Key separation-anxiety metric: delay before the first vocalization.
   extract(epoch from min(e.started_at) - s.started_at)::real as time_to_first_vocalization_seconds,
   case
     when extract(epoch from coalesce(s.ended_at, now()) - s.started_at) > 0 then
@@ -127,7 +127,7 @@ group by s.id;
 
 -- ---------------------------------------------------------------- RLS
 
--- Owner-only partout. L'agent écrit avec la service_role key et bypasse RLS.
+-- Owner-only everywhere. The agent writes with the service_role key and bypasses RLS.
 
 alter table public.dogs enable row level security;
 alter table public.sessions enable row level security;
@@ -146,7 +146,7 @@ create policy sessions_owner_all on public.sessions
     exists (select 1 from public.dogs d where d.id = dog_id and d.owner_id = auth.uid())
   );
 
--- Épisodes et heartbeats : lecture seule côté app (seul l'agent écrit).
+-- Episodes and heartbeats: read-only in the app (only the agent writes).
 create policy vocal_episodes_owner_read on public.vocal_episodes
   for select using (
     exists (select 1 from public.dogs d where d.id = dog_id and d.owner_id = auth.uid())
@@ -160,10 +160,10 @@ create policy agent_heartbeats_owner_read on public.agent_heartbeats
 create policy push_tokens_owner_all on public.push_tokens
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- notification_log : réservé aux Edge Functions (service role) — aucune policy user.
+-- notification_log: reserved for Edge Functions (service role), no user policy.
 
 -- ---------------------------------------------------------------- realtime
 
--- L'app s'abonne aux inserts épisodes + heartbeats pour l'écran live.
+-- The app subscribes to episode + heartbeat inserts for the live screen.
 alter publication supabase_realtime add table public.vocal_episodes;
 alter publication supabase_realtime add table public.agent_heartbeats;

@@ -1,6 +1,6 @@
-// Client minimal de l'API Mistral : chat (avec tools et streaming SSE),
-// embeddings (mistral-embed, 1024 dims) et transcription Voxtral.
-// La clé vient du secret d'Edge Function MISTRAL_API_KEY.
+// Minimal Mistral API client: chat (with tools and SSE streaming),
+// embeddings (mistral-embed, 1024 dims) and Voxtral transcription.
+// The key comes from the MISTRAL_API_KEY Edge Function secret.
 
 const BASE = "https://api.mistral.ai/v1";
 
@@ -38,7 +38,7 @@ export async function chat(body: Record<string, unknown>): Promise<Record<string
   return res.json();
 }
 
-/** Réponse brute streaming (SSE) de /chat/completions, à parser avec sseChunks(). */
+/** Raw streaming (SSE) response from /chat/completions, to parse with sseChunks(). */
 export async function chatStream(body: Record<string, unknown>): Promise<Response> {
   const res = await fetch(`${BASE}/chat/completions`, {
     method: "POST",
@@ -49,7 +49,7 @@ export async function chatStream(body: Record<string, unknown>): Promise<Respons
   return res;
 }
 
-/** Itère les objets JSON du flux SSE de Mistral (s'arrête sur [DONE]). */
+/** Iterates over the JSON objects of Mistral's SSE stream (stops at [DONE]). */
 export async function* sseChunks(res: Response): AsyncGenerator<Record<string, any>> {
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();
@@ -68,7 +68,7 @@ export async function* sseChunks(res: Response): AsyncGenerator<Record<string, a
       try {
         yield JSON.parse(data);
       } catch {
-        // fragment incomplet malgré le découpage par lignes : ignoré
+        // incomplete fragment despite line splitting: ignored
       }
     }
   }

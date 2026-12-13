@@ -1,62 +1,62 @@
--- Écran d'accueil outil de travail : sessions enrichies (état au départ, type
--- de départ, exercice vs absence subie, retour pendant vocalise), sorties
--- détaillées, faux signaux, garde, nuits (dodo) et sessions protocole Overall.
+-- Home screen as a work tool: richer sessions (state at departure, departure
+-- type, exercise vs unavoidable absence, return during vocalization), detailed
+-- outings, fake cues, dog-sitting, nights (sleep) and Overall protocol sessions.
 
 -- ------------------------------------------------------------- sessions
 
--- État d'Ubuntu au moment du départ (capturé juste après le tap SOLO) :
--- la variable la plus prédictive, un seul tap.
+-- Ubuntu's state at departure (captured right after the SOLO tap):
+-- the most predictive variable, a single tap.
 alter table public.sessions
   add column departure_state text
     check (departure_state in ('asleep', 'settled', 'active', 'following'));
 
--- Qui est parti, déduit de la position des avatars au moment du tap.
+-- Who left, inferred from the avatar positions at the time of the tap.
 alter table public.sessions
   add column departure_type text
     check (departure_type in ('solo_greg', 'solo_fiona', 'duo'));
 
--- false = absence subie (courses…) : exclue des stats d'entraînement.
+-- false = unavoidable absence (errands…): excluded from training stats.
 alter table public.sessions
   add column is_exercise boolean not null default true;
 
--- Calculé à la clôture : dernier épisode vocal terminé moins de 30 s avant
--- la fin de session → on est rentré pendant/juste après une vocalise.
+-- Computed at close: last vocal episode ended less than 30 s before the
+-- end of the session → we came back during/right after a vocalization.
 alter table public.sessions
   add column returned_during_vocalization boolean;
 
 -- ----------------------------------------------------------- activities
 
--- 'fake_cue' = faux signaux de départ (clés, chaussures…), objectif 15/jour.
--- 'care' = garde par un tiers.
+-- 'fake_cue' = fake departure cues (keys, shoes…), goal 15/day.
+-- 'care' = dog-sitting by someone else.
 alter table public.activities drop constraint activities_kind_check;
 alter table public.activities add constraint activities_kind_check
   check (kind in ('walk', 'meal', 'play', 'mat', 'fake_cue', 'care', 'other'));
 
--- Sortie : cacas et lâché en liberté (grosse balade).
+-- Outing: poops and off-leash (long walk).
 alter table public.activities add column poop_small boolean;
 alter table public.activities add column poop_big boolean;
 alter table public.activities add column off_leash boolean;
 
--- Faux signaux : objets joués ('keys', 'shoes', 'socks', 'elevator').
+-- Fake cues: objects used ('keys', 'shoes', 'socks', 'elevator').
 alter table public.activities add column cues text[];
 
--- Garde : nom de la personne + durée.
+-- Dog-sitting: the person's name + duration.
 alter table public.activities add column caregiver text;
 alter table public.activities
   add column duration_minutes integer check (duration_minutes > 0);
 
 -- ---------------------------------------------------------------- nights
 
--- Une nuit de dodo : lieu + plage horaire. Les vocalises de la nuit restent
--- des épisodes orphelins (session_id null, pas de vidéo) : on les lie par
--- plage horaire à l'affichage.
+-- One night of sleep: place + time range. Night vocalizations stay
+-- orphan episodes (session_id null, no video): they are linked by
+-- time range at display time.
 create table public.nights (
   id uuid primary key default gen_random_uuid(),
   dog_id uuid not null references public.dogs (id) on delete cascade,
   started_at timestamptz not null,
   ended_at timestamptz not null,
-  -- 'outside_room' = hors chambre fermée, 'in_room' = dans la chambre mais
-  -- pas sur le lit, 'on_bed' = sur le lit.
+  -- 'outside_room' = outside the closed bedroom, 'in_room' = in the bedroom but
+  -- not on the bed, 'on_bed' = on the bed.
   location text not null check (location in ('outside_room', 'in_room', 'on_bed')),
   notes text,
   created_at timestamptz not null default now(),
@@ -76,9 +76,9 @@ create policy nights_owner_all on public.nights
 
 -- ------------------------------------------------------ overall_sessions
 
--- Session du protocole Overall : le tapis est déplacé sur le plan, la
--- position finale est la variable de généralisation (réussit-il partout ou
--- juste à côté du canapé ?). Objectif 2/jour.
+-- Overall protocol session: the mat is moved on the floor plan, the
+-- final position is the generalization variable (does he succeed everywhere
+-- or just next to the couch?). Goal 2/day.
 create table public.overall_sessions (
   id uuid primary key default gen_random_uuid(),
   dog_id uuid not null references public.dogs (id) on delete cascade,
@@ -86,7 +86,7 @@ create table public.overall_sessions (
   duration_minutes integer not null check (duration_minutes > 0),
   treats_count integer not null default 0 check (treats_count >= 0),
   notes text,
-  -- Position du tapis en unités carte + zone lisible.
+  -- Mat position in map units + readable zone.
   mat_x numeric not null,
   mat_y numeric not null,
   mat_space text not null,
@@ -104,11 +104,11 @@ create policy overall_sessions_owner_all on public.overall_sessions
     exists (select 1 from public.dogs d where d.id = dog_id and d.owner_id = auth.uid())
   );
 
--- ------------------------------------------------------------- vue résumé
+-- ----------------------------------------------------------- summary view
 
--- La vue expose les nouveaux champs de session (filtres d'entraînement).
--- Drop + create : `create or replace` ne peut pas insérer de colonnes au
--- milieu de la liste existante.
+-- The view exposes the new session fields (training filters).
+-- Drop + create: `create or replace` cannot insert columns in the
+-- middle of the existing list.
 drop view public.session_summaries;
 create view public.session_summaries
 with (security_invoker = true) as
@@ -130,7 +130,7 @@ select
   coalesce(sum(extract(epoch from e.ended_at - e.started_at)) filter (where e.kind = 'howl'), 0)::real as howl_seconds,
   coalesce(sum(extract(epoch from e.ended_at - e.started_at)) filter (where e.kind = 'whine'), 0)::real as whine_seconds,
   coalesce(max(extract(epoch from e.ended_at - e.started_at)), 0)::real as longest_episode_seconds,
-  -- Métrique clé anxiété de séparation : délai avant la première vocalise.
+  -- Key separation-anxiety metric: delay before the first vocalization.
   extract(epoch from min(e.started_at) - s.started_at)::real as time_to_first_vocalization_seconds,
   case
     when extract(epoch from coalesce(s.ended_at, now()) - s.started_at) > 0 then

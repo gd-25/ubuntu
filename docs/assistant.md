@@ -1,58 +1,58 @@
-# L'Expert — assistant IA (RAG + mémoire + insertion validée)
+# The Expert: AI assistant (RAG + memory + validated inserts)
 
-Éducateur canin virtuel spécialisé anxiété de séparation, disponible dans
-l'onglet 🧠 EXPERT de l'app. Tout tourne dans Supabase + l'API Mistral
-(une seule clé, secret d'Edge Function `MISTRAL_API_KEY`) : aucun autre
-backend.
+A virtual dog trainer specialized in separation anxiety, available in the
+🧠 EXPERT tab of the app. Everything runs in Supabase + the Mistral API
+(a single key, Edge Function secret `MISTRAL_API_KEY`): no other backend.
 
 ## Architecture
 
 ```
 app (Expo)
  ├─ POST /functions/v1/assistant-chat        ← SSE (meta/status/delta/done/error)
- │    └─ Mistral Large + tools ──────────────→ lectures via RLS (JWT utilisateur)
+ │    └─ Mistral Large + tools ──────────────→ reads via RLS (user JWT)
  │         get_sessions / get_session_detail    session_summaries, vocal_episodes…
  │         get_activities / get_nights /        activities (+ kinds training,
  │         get_exercises                        incident, health, note)
  │         search_library                       library_chunks (pgvector)
  │         save_memory / update_profile         assistant_memories / assistant_profiles
- │         propose_entries ──→ carte VALIDER dans l'app → INSERT activities
- │                              (c'est l'utilisateur qui écrit, jamais le LLM)
- ├─ POST /functions/v1/assistant-transcribe  ← dictée (Voxtral, m4a base64)
- └─ POST /functions/v1/assistant-ingest-doc  ← bibliothèque par URL (PDF/HTML/texte)
+ │         propose_entries ──→ VALIDATE card in the app → INSERT activities
+ │                              (the user writes, never the LLM)
+ ├─ POST /functions/v1/assistant-transcribe  ← dictation (Voxtral, base64 m4a)
+ └─ POST /functions/v1/assistant-ingest-doc  ← library by URL (PDF/HTML/text)
 ```
 
-- **Modèles** : `mistral-large-latest` (conversation, surchargeable par le
-  secret `MISTRAL_CHAT_MODEL`), `mistral-small-latest` (titres, extraction
-  mémoire), `mistral-embed` (1024 dims), `voxtral-mini-latest` (dictée).
-- **Mémoire à trois étages** : la fiche (`assistant_profiles`, toujours en
-  contexte, éditable dans l'app), les faits durables (`assistant_memories`,
-  extraits automatiquement après chaque échange, rappelés par similarité),
-  et les données structurées (`activities` & co, requêtables — « combien de
-  fois a-t-on travaillé stop » = `commands @> '{stop}'`).
-- **Conversations partagées** : Greg et Fiona voient les mêmes conversations
-  (RLS `is_dog_member`), l'assistant sait qui lui parle.
-- **Écriture en base** : le tool `propose_entries` ne fait que proposer ;
-  l'Edge Function normalise (heures de Paris → UTC, kinds validés) et l'app
-  affiche une carte VALIDER/IGNORER. L'insert se fait avec la session de
-  l'utilisateur (`created_via = 'assistant'`).
-- **Bibliothèque** : ajout par URL depuis l'écran 📚 (téléchargement côté
-  serveur → bucket privé `library` → chunks ~1600 caractères → pgvector,
-  index HNSW). Les PDF locaux nécessiteraient expo-document-picker (module
-  natif) : volontairement exclu pour rester compatible OTA.
+- **Models**: `mistral-large-latest` (conversation, can be overridden with the
+  `MISTRAL_CHAT_MODEL` secret), `mistral-small-latest` (titles, memory
+  extraction), `mistral-embed` (1024 dims), `voxtral-mini-latest` (dictation).
+- **Three-tier memory**: the profile (`assistant_profiles`, always in
+  context, editable in the app), lasting facts (`assistant_memories`,
+  extracted automatically after each exchange, recalled by similarity),
+  and structured data (`activities` & co, queryable: "how many times did we
+  practice stop" = `commands @> '{stop}'`).
+- **Shared conversations**: Greg and Fiona see the same conversations
+  (RLS `is_dog_member`), and the assistant knows who is talking to it.
+- **Database writes**: the `propose_entries` tool only proposes;
+  the Edge Function normalizes (Paris time → UTC, validated kinds) and the app
+  shows a VALIDATE/IGNORE card. The insert runs with the user's session
+  (`created_via = 'assistant'`).
+- **Library**: add by URL from the 📚 screen (server-side download → private
+  `library` bucket → ~1600-character chunks → pgvector, HNSW index). Local
+  PDFs would need expo-document-picker (a native module): left out on purpose
+  to stay OTA-compatible.
+- The assistant's prompts and answers are in French (family-facing, see UBU-7).
 
-## Pièges connus
+## Known pitfalls
 
-- Expo Go < 57.0.9 crashe (SIGSEGV worklets) : laisser `expo start --go`
-  installer la bonne version sur le simulateur.
-- La réponse SSE est consommée avec `fetch` d'`expo/fetch` (streaming),
-  pas le fetch global de React Native.
-- `assistant-chat` insère le message assistant AVANT `waitUntil` (titre +
-  extraction mémoire en arrière-plan).
+- Expo Go < 57.0.9 crashes (SIGSEGV in worklets): let `expo start --go`
+  install the right version on the simulator.
+- The SSE response is consumed with `fetch` from `expo/fetch` (streaming),
+  not React Native's global fetch.
+- `assistant-chat` inserts the assistant message BEFORE `waitUntil` (title +
+  memory extraction in the background).
 
-## Phase 2 (à faire)
+## Phase 2 (to do)
 
-Coach proactif : pg_cron + Edge Function qui croise `greg_location`,
-`dog_goals` et les sessions du jour → notifications dynamiques (« et si tu
-laissais Boubou seul ? ») et résumé hebdo encourageant. Réutilise le même
-prompt d'expert et les mêmes tools, déclenché par cron au lieu d'un message.
+Proactive coach: pg_cron + an Edge Function that cross-checks `greg_location`,
+`dog_goals` and the day's sessions → dynamic notifications (« et si tu
+laissais Boubou seul ? ») and an encouraging weekly summary. Reuses the same
+expert prompt and the same tools, triggered by cron instead of a message.

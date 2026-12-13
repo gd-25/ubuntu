@@ -1,11 +1,11 @@
-// assistant-ingest-doc — alimente la bibliothèque RAG. Deux modes :
-//   { url, title, dog_id }  : télécharge la ressource (PDF, page web, texte),
-//                             la range dans le bucket `library` et l'indexe.
-//   { document_id }         : (ré)indexe un document déjà présent dans le
-//                             bucket (déposé via le dashboard par exemple).
-// Indexation : extraction du texte, découpage en chunks (~1600 caractères,
-// chevauchement 250), embeddings mistral-embed, insertion dans library_chunks.
-// Tout passe par le client "utilisateur" (JWT) : la RLS scope au foyer.
+// assistant-ingest-doc: feeds the RAG library. Two modes:
+//   { url, title, dog_id }  : downloads the resource (PDF, web page, text),
+//                             stores it in the `library` bucket and indexes it.
+//   { document_id }         : (re)indexes a document already in the
+//                             bucket (uploaded via the dashboard, for example).
+// Indexing: text extraction, chunking (~1600 characters,
+// overlap 250), mistral-embed embeddings, insert into library_chunks.
+// Everything goes through the "user" client (JWT): RLS scopes to the household.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { extractText, getDocumentProxy } from "npm:unpdf";
@@ -52,7 +52,7 @@ async function toText(bytes: Uint8Array, contentType: string, path: string): Pro
   return raw;
 }
 
-/** Découpe en chunks avec chevauchement, en préférant couper sur un saut de ligne. */
+/** Splits into overlapping chunks, preferring to cut at a line break. */
 function chunkText(text: string): string[] {
   const clean = text.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").trim();
   const chunks: string[] = [];
@@ -84,7 +84,7 @@ async function indexDocument(db: SupabaseClient, doc: Record<string, any>): Prom
   const chunks = chunkText(text);
   if (chunks.length === 0) throw new Error("aucun texte exploitable dans le document");
 
-  // Réindexation : on repart de zéro.
+  // Reindexing: start from scratch.
   await db.from("library_chunks").delete().eq("document_id", doc.id);
 
   for (let i = 0; i < chunks.length; i += EMBED_BATCH) {
@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
     const chunkCount = await indexDocument(db, doc!);
     return Response.json({ document_id: docId, chunks: chunkCount }, { headers: CORS });
   } catch (e) {
-    console.error("assistant-ingest-doc :", e);
+    console.error("assistant-ingest-doc:", e);
     const message = e instanceof Error ? e.message : String(e);
     if (docId) {
       await db

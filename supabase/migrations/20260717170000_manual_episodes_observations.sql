@@ -1,14 +1,14 @@
--- Épisodes manuels (couinements ratés par l'agent, saisis par l'utilisateur)
--- + observations comportementales (soulagement, panique) pendant la session.
+-- Manual episodes (whines missed by the agent, entered by the user)
+-- + behavioral observations (relief, panic) during the session.
 
--- ------------------------------------------------- épisodes manuels
+-- -------------------------------------------------- manual episodes
 
 alter table public.vocal_episodes
   add column source text not null default 'agent'
   check (source in ('agent', 'manual'));
 
--- L'utilisateur peut créer/supprimer SES épisodes manuels uniquement
--- (ceux de l'agent restent en lecture seule côté app).
+-- The user can only create/delete THEIR manual episodes
+-- (the agent's ones stay read-only in the app).
 create policy vocal_episodes_owner_insert_manual on public.vocal_episodes
   for insert with check (
     source = 'manual'

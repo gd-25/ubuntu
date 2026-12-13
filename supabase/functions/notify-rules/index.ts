@@ -1,14 +1,14 @@
-// notify-rules — déclenchée par un Database Webhook sur vocal_episodes :
-//   - INSERT : premier épisode d'une session (l'agent insère désormais
-//     l'épisode dès son DÉBUT → la notif « première vocalise » est immédiate)
-//   - UPDATE : quand l'extension live fait franchir à l'épisode le seuil
-//     « épisode prolongé » (le trigger ne tire qu'au franchissement)
+// notify-rules: triggered by a Database Webhook on vocal_episodes:
+//   - INSERT: first episode of a session (the agent now inserts
+//     the episode at its START → the "first vocalization" notification is immediate)
+//   - UPDATE: when the live extension takes the episode past the
+//     "long episode" threshold (the trigger only fires when crossing it)
 //
-// Setup (trigger SQL notify_rules_webhook sur le projet hébergé) :
+// Setup (SQL trigger notify_rules_webhook on the hosted project):
 //   - URL : https://<project>.functions.supabase.co/notify-rules
 //   - header : x-webhook-secret = <WEBHOOK_SECRET>
-// Déployer avec :  supabase functions deploy notify-rules --no-verify-jwt
-// Secrets :        supabase secrets set WEBHOOK_SECRET=... NOTIFY_MIN_EPISODE_MINUTES=3
+// Deploy with:  supabase functions deploy notify-rules --no-verify-jwt
+// Secrets:        supabase secrets set WEBHOOK_SECRET=... NOTIFY_MIN_EPISODE_MINUTES=3
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { applyNotifyRules, type EpisodeRecord } from "../_shared/notify.ts";
@@ -31,8 +31,8 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
   const applied = await applyNotifyRules(supabase, payload.record as EpisodeRecord, {
-    // La règle « première vocalise » ne s'applique qu'à l'INSERT — un UPDATE
-    // d'extension live ne doit pas la re-déclencher.
+    // The "first vocalization" rule only applies on INSERT; a live-extension
+    // UPDATE must not trigger it again.
     firstEpisode: isInsert,
   });
   return Response.json({ applied });

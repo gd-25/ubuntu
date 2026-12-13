@@ -1,6 +1,6 @@
--- Participants d'une session SOLO (qui est de l'exercice — un absent
--- n'était pas dans l'appartement du tout), marqueurs assis/couché en plus
--- du soulagement historique, et objectifs quotidiens paramétrables.
+-- Participants of a SOLO session (who takes part in the exercise; an absent
+-- person was not in the apartment at all), sit/down markers in addition
+-- to the historical relief marker, and configurable daily goals.
 
 -- ------------------------------------------------------------- sessions
 
@@ -9,16 +9,16 @@ alter table public.sessions
 
 -- ------------------------------------------------------ observed_events
 
--- 'sit' (assis) et 'down' (couché) : les deux marques de soulagement
--- possibles ; 'relief' est conservé pour les anciennes lignes.
+-- 'sit' and 'down': the two possible relief markers;
+-- 'relief' is kept for old rows.
 alter table public.observed_events drop constraint observed_events_kind_check;
 alter table public.observed_events add constraint observed_events_kind_check
   check (kind in ('relief', 'panic', 'sit', 'down'));
 
 -- ------------------------------------------------------------ dog_goals
 
--- Objectifs quotidiens, éditables dans Réglages (une ligne par chien ;
--- pas de ligne = valeurs par défaut de l'app).
+-- Daily goals, editable in Settings (one row per dog;
+-- no row = the app's default values).
 create table public.dog_goals (
   dog_id uuid primary key references public.dogs (id) on delete cascade,
   cues_per_day int not null default 10,

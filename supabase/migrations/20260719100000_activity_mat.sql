@@ -1,5 +1,5 @@
--- Nouveau type d'activité 'mat' : Ubuntu est allé sur son tapis (salon).
--- On encourage ce comportement, chaque visite est comptée.
+-- New activity type 'mat': Ubuntu went to his mat (living room).
+-- We encourage this behavior, every visit is counted.
 
 alter table public.activities drop constraint activities_kind_check;
 alter table public.activities add constraint activities_kind_check

@@ -1,5 +1,5 @@
--- Particularités de session : liste de tags par chien (éditable dans les
--- Réglages), assignables à chaque session depuis son détail.
+-- Session particulars: a list of tags per dog (editable in Settings),
+-- assignable to each session from its detail screen.
 
 create table public.tags (
   id uuid primary key default gen_random_uuid(),
@@ -41,7 +41,7 @@ create policy session_tags_owner_all on public.session_tags
     )
   );
 
--- Pré-remplissage pour les chiens existants.
+-- Pre-fill for existing dogs.
 insert into public.tags (dog_id, label)
 select d.id, t.label
 from public.dogs d

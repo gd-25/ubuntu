@@ -1,8 +1,8 @@
--- Assistant IA « expert canin » (anxiété de séparation) : conversations
--- partagées entre les membres du chien, mémoire interne vectorisée,
--- bibliothèque de documents (RAG pgvector) et extension d'activities pour
--- les saisies via l'assistant (entraînement d'ordres, incidents, santé,
--- notes libres). Les embeddings sont des mistral-embed (1024 dimensions).
+-- "Dog expert" AI assistant (separation anxiety): conversations
+-- shared between the dog's members, internal vector memory,
+-- document library (pgvector RAG) and an extension of activities for
+-- entries made through the assistant (command training, incidents, health,
+-- free notes). Embeddings are mistral-embed (1024 dimensions).
 
 create extension if not exists vector with schema extensions;
 
@@ -20,9 +20,9 @@ alter table public.assistant_conversations enable row level security;
 create policy assistant_conversations_member_all on public.assistant_conversations
   for all using (public.is_dog_member(dog_id)) with check (public.is_dog_member(dog_id));
 
--- proposals : entrées structurées proposées par l'assistant (tool
--- propose_entries), en attente de validation dans l'app — c'est l'app qui
--- insère dans activities après le tap VALIDER, jamais l'assistant.
+-- proposals: structured entries proposed by the assistant (tool
+-- propose_entries), awaiting validation in the app; the app is what
+-- inserts into activities after the VALIDATE tap, never the assistant.
 create table public.assistant_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.assistant_conversations (id) on delete cascade,
@@ -42,7 +42,7 @@ alter table public.assistant_messages enable row level security;
 create policy assistant_messages_member_all on public.assistant_messages
   for all using (public.is_dog_member(dog_id)) with check (public.is_dog_member(dog_id));
 
--- Un message remonte sa conversation en tête de liste.
+-- A message moves its conversation to the top of the list.
 create or replace function public.assistant_touch_conversation()
 returns trigger
 language plpgsql
@@ -61,9 +61,9 @@ create trigger assistant_messages_touch
 revoke execute on function public.assistant_touch_conversation() from public, anon, authenticated;
 grant execute on function public.assistant_touch_conversation() to service_role;
 
--- ------------------------------------------------------------- mémoire
--- Faits durables extraits des conversations (ou dictés). La connaissance
--- est commune au foyer : un fait appris de Fiona sert aussi à Greg.
+-- -------------------------------------------------------------- memory
+-- Lasting facts extracted from conversations (or dictated). Knowledge
+-- is shared by the household: a fact learned from Fiona also serves Greg.
 create table public.assistant_memories (
   id uuid primary key default gen_random_uuid(),
   dog_id uuid not null references public.dogs (id) on delete cascade,
@@ -81,7 +81,7 @@ create policy assistant_memories_member_all on public.assistant_memories
 create index assistant_memories_embedding_idx on public.assistant_memories
   using hnsw (embedding extensions.vector_cosine_ops);
 
--- SECURITY INVOKER : la RLS de assistant_memories s'applique à l'appelant.
+-- SECURITY INVOKER: the RLS of assistant_memories applies to the caller.
 create or replace function public.match_assistant_memories(
   dog uuid,
   query_embedding extensions.vector(1024),
@@ -100,7 +100,7 @@ as $$
   limit match_count;
 $$;
 
--- ------------------------------------------ fiche du chien (toujours en contexte)
+-- ------------------------------------------------ dog profile (always in context)
 create table public.assistant_profiles (
   dog_id uuid primary key references public.dogs (id) on delete cascade,
   content text not null default '',
@@ -112,7 +112,7 @@ alter table public.assistant_profiles enable row level security;
 create policy assistant_profiles_member_all on public.assistant_profiles
   for all using (public.is_dog_member(dog_id)) with check (public.is_dog_member(dog_id));
 
--- ------------------------------------------------- bibliothèque (RAG)
+-- ------------------------------------------------------ library (RAG)
 create table public.library_documents (
   id uuid primary key default gen_random_uuid(),
   dog_id uuid not null references public.dogs (id) on delete cascade,
@@ -164,7 +164,7 @@ as $$
   limit match_count;
 $$;
 
--- Bucket privé des documents ({dog_id}/{document_id}.pdf).
+-- Private bucket for documents ({dog_id}/{document_id}.pdf).
 insert into storage.buckets (id, name, public)
 values ('library', 'library', false)
 on conflict (id) do nothing;
@@ -185,11 +185,11 @@ create policy library_member_delete on storage.objects
     and public.is_dog_member(((storage.foldername(name))[1])::uuid)
   );
 
--- ------------------------------------- activities : nouveaux kinds assistant
--- 'training' = ordre travaillé (commands + success_rating),
--- 'incident'  = événement notable (a tenté de grimper une chienne…),
--- 'health'    = santé/soins (véto, vermifuge, poids…),
--- 'note'      = fourre-tout quand rien d'autre ne colle.
+-- ------------------------------------------- activities: new assistant kinds
+-- 'training' = command practiced (commands + success_rating),
+-- 'incident'  = notable event (tried to mount a female dog…),
+-- 'health'    = health/care (vet, dewormer, weight…),
+-- 'note'      = catch-all when nothing else fits.
 alter table public.activities drop constraint activities_kind_check;
 alter table public.activities add constraint activities_kind_check
   check (kind in ('walk', 'meal', 'play', 'mat', 'fake_cue', 'care', 'velcro',
