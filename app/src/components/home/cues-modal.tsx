@@ -27,8 +27,8 @@ const CUES: { value: FakeCue; emoji: string; label: string }[] = [
 ];
 
 /**
- * Faux signal de départ : on joue avec les objets déclencheurs sans partir
- * (désensibilisation). Clés + chaussures pré-sélectionnés.
+ * Fake departure cue: play with the trigger objects without leaving
+ * (desensitization). Keys + shoes preselected.
  */
 export function CuesModal({
   visible,
@@ -42,9 +42,9 @@ export function CuesModal({
   visible: boolean;
   topOffset: number;
   dogId: string | null;
-  /** Faux signaux déjà notés aujourd'hui. */
+  /** Fake cues already logged today. */
   todayCount: number;
-  /** Objectif quotidien (paramétrable dans Réglages). */
+  /** Daily goal (configurable in Settings). */
   goal: number;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -54,8 +54,8 @@ export function CuesModal({
   const [selected, setSelected] = useState<FakeCue[]>(['keys', 'shoes']);
   const [notes, setNotes] = useState('');
 
-  // Clés + chaussures re-sélectionnés à chaque ouverture (ajustement
-  // pendant le rendu — pas de setState dans un effet).
+  // Keys + shoes reselected on every opening (adjusted
+  // during render; no setState in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
@@ -104,7 +104,7 @@ export function CuesModal({
           {todayCount}/{goal} AUJOURD&apos;HUI
         </Text>
       </View>
-      {/* Grille 2 colonnes × 3 lignes (la modale s'allonge, tant mieux). */}
+      {/* 2 columns × 3 rows grid (the modal gets taller, fine). */}
       <View style={styles.grid}>
         {[0, 2, 4].map((i) => (
           <View key={i} style={styles.gridRow}>

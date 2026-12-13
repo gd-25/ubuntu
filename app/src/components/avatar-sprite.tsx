@@ -1,6 +1,6 @@
-/* eslint-disable react-hooks/immutability -- les écritures de shared values
-   Reanimated (.value) dans les worklets de geste sont le fonctionnement normal
-   de la lib ; le React Compiler saute déjà ce composant. */
+/* eslint-disable react-hooks/immutability -- writes to Reanimated shared
+   values (.value) inside gesture worklets are how the library normally
+   works; the React Compiler already skips this component. */
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
@@ -20,17 +20,17 @@ import Animated, {
 import { MAGNET_SPOTS, MAP_H, MAP_W, SLOTS, ZONE_RECTS } from '@/lib/house';
 import type { Person, Space } from '@/lib/types';
 
-/** Aimant très sec : ~150 ms, quasi aucun dépassement de la cible. */
+/** Very tight snap: ~150 ms, almost no overshoot of the target. */
 const SPRING = { damping: 32, stiffness: 900, overshootClamping: true };
 
-/** Rayon (unités carte) dans lequel un point attire doucement l'avatar. */
+/** Radius (map units) within which a point gently pulls the avatar. */
 const MAGNET_RADIUS = 15;
-/** Force de l'aimant au centre du point (0 = rien, 1 = collé). */
+/** Snap strength at the point's center (0 = none, 1 = stuck). */
 const MAGNET_PULL = 0.55;
-/** Rayon dans lequel « passer près d'un point » déclenche le haptic. */
+/** Radius within which "passing near a point" triggers the haptic. */
 const HAPTIC_RADIUS = 11;
 
-/** Zone contenant le point (x, y) — version worklet de spaceAt. */
+/** Zone containing the point (x, y); worklet version of spaceAt. */
 function zoneAt(x: number, y: number): Space {
   'worklet';
   for (const { space, rect } of ZONE_RECTS) {
@@ -39,18 +39,18 @@ function zoneAt(x: number, y: number): Space {
   return 'salon';
 }
 
-/** Petit tic haptique quand on passe près d'un point de la grille. */
+/** Small haptic tick when passing near a grid point. */
 function hapticTick() {
   Haptics.selectionAsync().catch(() => {});
 }
 
-/** Positions au repos de tous les avatars (partagées entre les sprites). */
+/** Resting positions of all avatars (shared between sprites). */
 export type AvatarSpots = Record<Person, { x: number; y: number }>;
 
-/** Rayon (au carré) en-dessous duquel deux avatars sont « au même point ». */
+/** Radius (squared) below which two avatars are "on the same point". */
 const OCCUPIED_R2 = 10 * 10;
 
-/** La case (cx, cy) est-elle libre (aucun AUTRE avatar posé dessus) ? */
+/** Is the cell (cx, cy) free (no OTHER avatar on it)? */
 function cellFree(spots: AvatarSpots, self: Person, cx: number, cy: number): boolean {
   'worklet';
   for (const p in spots) {
@@ -61,7 +61,7 @@ function cellFree(spots: AvatarSpots, self: Person, cx: number, cy: number): boo
   return true;
 }
 
-/** Point aimanté LIBRE le plus proche de (x, y), ou null si aucun. */
+/** Closest FREE snap point to (x, y), or null if none. */
 function nearestFreeSpot(
   spots: AvatarSpots,
   self: Person,
@@ -79,11 +79,11 @@ function nearestFreeSpot(
 }
 
 /**
- * Un avatar déplaçable sur le plan. Les coordonnées internes sont en unités
- * carte, `scale` convertit vers les pixels écran. Pendant le drag, chaque
- * case utilisable a un point légèrement aimanté (tic haptique au passage) ;
- * au lâcher sur la grille, l'avatar reste sur le point le plus proche. Hors
- * grille (dehors, palier), il file vers l'ancrage de sa zone.
+ * An avatar that can be moved on the map. Internal coordinates are in map
+ * units, `scale` converts to screen pixels. During the drag, each
+ * usable cell has a slightly magnetic point (haptic tick when passing);
+ * when dropped on the grid, the avatar stays on the closest point. Off
+ * the grid (outside, landing), it moves to its zone's anchor.
  */
 export function AvatarSprite({
   person,
@@ -101,14 +101,14 @@ export function AvatarSprite({
 }: {
   person: Person;
   source: number;
-  /** Zone actuelle (état synchronisé). */
+  /** Current zone (synced state). */
   space: Space;
   scale: number;
-  /** Taille affichée, en unités carte. */
+  /** Displayed size, in map units. */
   width: number;
   height: number;
   zIndex: number;
-  /** Positions au repos de tous les avatars — évite deux avatars au même point. */
+  /** Resting positions of all avatars; avoids two avatars on the same point. */
   spots: SharedValue<AvatarSpots>;
   onDropped: (person: Person, space: Space, x: number, y: number) => void;
   onHoverSpace: (space: Space | null) => void;
@@ -122,12 +122,12 @@ export function AvatarSprite({
   const dragging = useSharedValue(false);
   const hover = useSharedValue<Space | ''>('');
   const nearCell = useSharedValue('');
-  /** Zone du dernier lâcher sur un point : l'effet de zone ne doit pas
-      re-aimanter vers l'ancrage (l'avatar reste sur son point). */
+  /** Zone of the last drop on a point: the zone effect must not
+      snap it back to the anchor (the avatar stays on its point). */
   const keepCellFor = useSharedValue<Space | ''>('');
   const bob = useSharedValue(0);
 
-  // Respiration pixel : petit va-et-vient vertical permanent.
+  // Pixel breathing: small permanent up-and-down motion.
   useEffect(() => {
     bob.value = withRepeat(
       withTiming(1, { duration: 700, easing: Easing.inOut(Easing.quad) }),
@@ -136,8 +136,8 @@ export function AvatarSprite({
     );
   }, [bob]);
 
-  // Changement de zone (local ou realtime) : ressort vers l'ancrage, sauf si
-  // l'avatar vient d'être posé sur un point de cette zone.
+  // Zone change (local or realtime): spring to the anchor, unless
+  // the avatar was just dropped on a point of this zone.
   useEffect(() => {
     if (keepCellFor.value === space) {
       keepCellFor.value = '';
@@ -164,11 +164,11 @@ export function AvatarSprite({
       const nx = Math.min(Math.max(startX.value + e.translationX / scale, 14), MAP_W - 14);
       const ny = Math.min(Math.max(startY.value + e.translationY / scale, 20), MAP_H - 20);
 
-      // Point aimanté libre le plus proche du doigt.
+      // Closest free snap point to the finger.
       const spot = nearestFreeSpot(spots.value, person, nx, ny);
       const d = spot ? Math.sqrt(spot.d) : Number.MAX_VALUE;
       if (spot && d < MAGNET_RADIUS) {
-        // Aimant doux : plus on est près du point, plus il attire.
+        // Soft snap: the closer to the point, the stronger the pull.
         const t = (1 - d / MAGNET_RADIUS) * MAGNET_PULL;
         x.value = nx + (spot.x - nx) * t;
         y.value = ny + (spot.y - ny) * t;
@@ -189,9 +189,9 @@ export function AvatarSprite({
       }
     })
     .onEnd(() => {
-      // L'avatar reste sur le point LIBRE le plus proche (jamais deux
-      // avatars sur le même point) — les points couvrent tout le plan,
-      // forêt et palier compris.
+      // The avatar stays on the closest FREE point (never two
+      // avatars on the same point); the points cover the whole map,
+      // forest and landing included.
       const spot = nearestFreeSpot(spots.value, person, x.value, y.value);
       if (spot) {
         x.value = withSpring(spot.x, SPRING);
@@ -202,7 +202,7 @@ export function AvatarSprite({
         runOnJS(onDropped)(person, zone, spot.x, spot.y);
         return;
       }
-      // Improbable (tous les points occupés) : ancrage de la zone.
+      // Unlikely (all points taken): zone anchor.
       const zone = zoneAt(x.value, y.value);
       const slot = SLOTS[zone][person];
       x.value = withSpring(slot.x, SPRING);

@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
 
 /**
- * Palette rétro « jeu Game Boy Advance » : tons parchemin le jour,
- * nuit bleutée le soir. Les clés restent celles de l'ancien thème
- * pour ne pas casser les écrans existants.
+ * Retro "Game Boy Advance game" palette: parchment tones by day,
+ * bluish night in the evening. The keys stay those of the old theme
+ * so the existing screens do not break.
  */
 export const Colors = {
   light: {

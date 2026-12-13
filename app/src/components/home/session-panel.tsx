@@ -17,15 +17,15 @@ import {
 } from '@/lib/format';
 import type { ObservedKind, Session, VocalEpisode } from '@/lib/types';
 
-/** Un épisode dont le ended_at a bougé il y a < 6 s est encore en cours
-    (l'agent le prolonge toutes les 2 s pendant la vocalise). */
+/** An episode whose ended_at moved < 6 s ago is still running
+    (the agent extends it every 2 s during the vocalization). */
 const ONGOING_THRESHOLD_MS = 6_000;
 
 /**
- * Panneau de la session de solitude en cours (boîte de dialogue Pokémon,
- * en haut de l'écran MAISON). Répond à « est-ce que ça va, là ? » :
- * compteur de silence en élément central, frise exponentielle (dernière
- * minute = moitié droite), stats clés, 5 derniers épisodes avec clip.
+ * Panel for the running alone session (Pokémon dialog box,
+ * at the top of the HOME screen). Answers "is everything OK right now?":
+ * silence counter as the central element, exponential timeline (last
+ * minute = right half), key stats, last 5 episodes with clip.
  */
 export function SessionPanel({
   session,
@@ -39,9 +39,9 @@ export function SessionPanel({
   top,
 }: {
   session: Session;
-  /** Épisodes bruts de la session (les écartés sont filtrés ici). */
+  /** Raw episodes of the session (dismissed ones are filtered here). */
   episodes: VocalEpisode[];
-  /** Tick à la seconde (Date.now()) fourni par l'écran. */
+  /** Per-second tick (Date.now()) provided by the screen. */
   now: number;
   lastQuickLog: string | null;
   onLogWhine: () => void;
@@ -68,7 +68,7 @@ export function SessionPanel({
       ? rmsValues.reduce((a, b) => a + b, 0) / rmsValues.length
       : null;
 
-    // Silences : début → 1er épisode, entre épisodes, dernier → maintenant.
+    // Silences: start → 1st episode, between episodes, last → now.
     const gaps: number[] = [];
     let cursor = startMs;
     for (const e of active) {
@@ -84,7 +84,7 @@ export function SessionPanel({
     const last = active[active.length - 1] ?? null;
     const ongoing =
       last && now - new Date(last.ended_at).getTime() < ONGOING_THRESHOLD_MS ? last : null;
-    /** Reprises rapprochées : épisodes démarrés dans les 2 dernières minutes. */
+    /** Close relapses: episodes started in the last 2 minutes. */
     const recentBursts = active.filter(
       (e) => now - new Date(e.started_at).getTime() < 120_000
     ).length;
@@ -106,7 +106,7 @@ export function SessionPanel({
     };
   }, [episodes, session.started_at, now]);
 
-  // Le compteur verdit à mesure que le silence s'installe.
+  // The counter turns greener as the silence lasts.
   const silenceColor =
     stats.runningSilence < 60 ? colors.textSecondary : colors.success;
   const lastFive = [...stats.active].reverse().slice(0, 5);
@@ -136,7 +136,7 @@ export function SessionPanel({
         {Math.round(stats.calmPercent)}%
       </Text>
 
-      {/* --------- Le bloc central : silence en cours OU vocalise en cours */}
+      {/* --------- The central block: ongoing silence OR ongoing vocalization */}
       {stats.ongoing ? (
         <View
           style={[styles.silenceBox, { backgroundColor: colors.card, borderColor: colors.danger }]}>
@@ -169,7 +169,7 @@ export function SessionPanel({
         </View>
       )}
 
-      {/* Frise exponentielle : la dernière minute = la moitié droite. */}
+      {/* Exponential timeline: the last minute = the right half. */}
       <EpisodeTimeline
         episodes={stats.active}
         sessionStart={session.started_at}
@@ -194,7 +194,7 @@ export function SessionPanel({
         <StatCell label="SILENCE MOYEN" value={formatDuration(stats.avgSilence)} />
       </View>
 
-      {/* -------------------------- Les 5 derniers épisodes, avec clip */}
+      {/* -------------------------- The last 5 episodes, with clip */}
       {lastFive.map((episode) => (
         <EpisodeRow key={episode.id} episode={episode} />
       ))}
@@ -210,10 +210,10 @@ export function SessionPanel({
         </Text>
       )}
 
-      {/* ------------------------------------ Saisie rapide + TERMINER */}
+      {/* ------------------------------------ Quick entry + TERMINER */}
       <View style={styles.quickRow}>
         <QuickChip label="😢" onPress={onLogWhine} />
-        {/* Les deux marques de soulagement : assis et couché. */}
+        {/* The two relief markers: sit and down. */}
         <QuickChip label="🐩" onPress={() => onLogObservation('sit')} />
         <QuickChip label="🛏" onPress={() => onLogObservation('down')} />
         <QuickChip label="😰" onPress={() => onLogObservation('panic')} />
@@ -263,7 +263,7 @@ function QuickChip({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  // Panneau ancré en haut de l'écran (le `top` exact dépend des insets).
+  // Panel anchored at the top of the screen (the exact `top` depends on the insets).
   panel: {
     position: 'absolute',
     left: Spacing.md,
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  // Hauteur FIXE et contenu centré : les emojis ne débordent plus des chips.
+  // FIXED height and centered content: emojis no longer overflow the chips.
   quickChip: {
     borderWidth: 2,
     borderRadius: 2,

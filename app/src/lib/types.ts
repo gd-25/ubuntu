@@ -11,16 +11,16 @@ export interface Dog {
   created_at: string;
 }
 
-/** 'away' = humains partis de la maison ; 'in_home' = isolé dans une pièce. */
+/** 'away' = humans left the house; 'in_home' = isolated in a room. */
 export type SolitudeType = 'away' | 'in_home';
 
-/** État d'Ubuntu au moment du départ (capturé juste après le tap SOLO). */
+/** Ubuntu's state at departure (captured right after the SOLO tap). */
 export type DepartureState = 'asleep' | 'settled' | 'active' | 'following';
 
-/** Qui est parti, déduit de la position des avatars au moment du tap. */
+/** Who left, inferred from the avatar positions at the time of the tap. */
 export type DepartureType = 'solo_greg' | 'solo_fiona' | 'duo';
 
-/** Où l'humain sera pendant la session (choisi juste après le départ). */
+/** Where the human will be during the session (chosen right after departure). */
 export type HumanLocation = 'couloir' | 'en_bas' | 'dehors';
 
 export interface Session {
@@ -33,18 +33,18 @@ export interface Session {
   solitude_type: SolitudeType | null;
   departure_state: DepartureState | null;
   departure_type: DepartureType | null;
-  /** false = absence subie (courses…), exclue des stats d'entraînement. */
+  /** false = unavoidable absence (errands…), excluded from training stats. */
   is_exercise: boolean;
-  /** Calculé à la clôture : dernier épisode < 30 s avant la fin de session. */
+  /** Computed at close: last episode < 30 s before the end of the session. */
   returned_during_vocalization: boolean | null;
-  /** Où l'humain est pendant la session — LEGACY (une seule valeur). */
+  /** Where the human is during the session; LEGACY (a single value). */
   human_location: HumanLocation | null;
-  /** Localisation par participant (Fiona couloir, Greg en bas…). */
+  /** Location per participant (Fiona hallway, Greg downstairs…). */
   greg_location: HumanLocation | null;
   fiona_location: HumanLocation | null;
-  /** Qui participe à l'exercice (un absent n'était pas dans l'appart). */
+  /** Who takes part in the exercise (an absent person was not in the apartment). */
   participants: ('greg' | 'fiona')[];
-  /** Durée visée au lancement (minutes) — le palier d'entraînement. */
+  /** Target duration at start (minutes): the training level. */
   target_minutes: number | null;
 }
 
@@ -57,23 +57,23 @@ export interface VocalEpisode {
   kind: EpisodeKind;
   avg_confidence: number | null;
   peak_confidence: number | null;
-  /** Volume max (RMS 0..1) produit pendant l'épisode — la variable qui
-      compte : plus parlant que la famille bark/howl/whine. */
+  /** Max volume (RMS 0..1) produced during the episode; the variable that
+      matters: more telling than the bark/howl/whine family. */
   peak_rms: number | null;
   clip_path: string | null;
-  /** 'agent' = détecté par YAMNet ; 'manual' = saisi par l'utilisateur. */
+  /** 'agent' = detected by YAMNet; 'manual' = entered by the user. */
   source: 'agent' | 'manual';
-  /** Faux positif écarté : gardé en base (avec son clip, pour affiner
-      YAMNet plus tard) mais exclu des stats et de la frise. */
+  /** Dismissed false positive: kept in the database (with its clip, to refine
+      YAMNet later) but excluded from the stats and timeline. */
   dismissed: boolean;
 }
 
 /**
- * Un bruit entendu pendant une session mais NON retenu comme vocalise par
- * l'agent (seuil YAMNet trop strict pour les couinements faibles). Gardé
- * 30 jours avec son clip ; « promu » depuis le détail de session, il
- * devient une vraie vocalise et son clip est conservé — la liste des
- * promus servira à recalibrer le détecteur.
+ * A noise heard during a session but NOT kept as a vocalization by
+ * the agent (YAMNet threshold too strict for quiet whines). Kept
+ * 30 days with its clip; "promoted" from the session detail, it
+ * becomes a real vocalization and its clip is kept; the list of
+ * promoted ones will be used to recalibrate the detector.
  */
 export interface AmbientNoise {
   id: string;
@@ -81,7 +81,7 @@ export interface AmbientNoise {
   started_at: string;
   ended_at: string;
   peak_rms: number | null;
-  /** Meilleure classe YAMNet au moment du bruit (indicatif). */
+  /** Top YAMNet class at the time of the noise (informational). */
   top_label: string | null;
   dog_score: number | null;
   clip_path: string | null;
@@ -91,9 +91,9 @@ export interface AmbientNoise {
 }
 
 /**
- * Observation comportementale pendant une session (pas une vocalise).
- * 'sit' (assis) et 'down' (couché) sont les deux marques de soulagement ;
- * 'relief' est l'ancien marqueur générique, conservé pour l'historique.
+ * Behavioral observation during a session (not a vocalization).
+ * 'sit' and 'down' are the two relief markers;
+ * 'relief' is the old generic marker, kept for history.
  */
 export type ObservedKind = 'relief' | 'panic' | 'sit' | 'down';
 
@@ -114,7 +114,7 @@ export interface AgentHeartbeat {
   rms_level: number;
 }
 
-/** Particularité de session ("Tapis de léchage", …), liste éditable par chien. */
+/** Session particular ("Tapis de léchage", …), editable list per dog. */
 export interface Tag {
   id: string;
   dog_id: string;
@@ -129,12 +129,12 @@ export interface SessionTag {
 }
 
 /**
- * 'mat' = Ubuntu est allé sur son tapis (comportement qu'on encourage).
- * 'fake_cue' = faux signaux de départ (objectif 10/jour). 'care' = garde.
- * 'velcro' = pot de colle (il nous suit partout, début/fin + notes).
- * 'training' = ordres travaillés (commands + success_rating), 'incident' =
- * événement notable, 'health' = santé/soins, 'note' = fourre-tout — quatre
- * kinds saisis surtout via l'assistant IA.
+ * 'mat' = Ubuntu went to his mat (a behavior we encourage).
+ * 'fake_cue' = fake departure cues (goal 10/day). 'care' = dog-sitting.
+ * 'velcro' = clingy (follows us everywhere, start/end + notes).
+ * 'training' = commands practiced (commands + success_rating), 'incident' =
+ * notable event, 'health' = health/care, 'note' = catch-all; four
+ * kinds entered mostly through the AI assistant.
  */
 export type ActivityKind =
   | 'walk'
@@ -150,10 +150,10 @@ export type ActivityKind =
   | 'note'
   | 'other';
 
-/** Objets joués pendant un faux signal de départ. */
+/** Objects used during a fake departure cue. */
 export type FakeCue = 'keys' | 'shoes' | 'socks' | 'elevator' | 'stairs' | 'gate';
 
-/** Type de repas : croquettes / pâté / autre. */
+/** Meal type: kibble / wet food / other. */
 export type MealKind = 'kibble' | 'pate' | 'other';
 
 export interface Activity {
@@ -161,41 +161,41 @@ export interface Activity {
   dog_id: string;
   kind: ActivityKind;
   at: string;
-  /** Fin de balade (null tant que la balade est en cours). */
+  /** End of walk (null while the walk is in progress). */
   ended_at: string | null;
-  /** Repas : fraction de la ration (0.25 / 0.5 / 0.75 / 1) et type. */
+  /** Meal: fraction of the ration (0.25 / 0.5 / 0.75 / 1) and type. */
   meal_fraction: number | null;
   meal_kind: MealKind | null;
   notes: string | null;
-  /** Sortie : cacas et lâché en liberté (grosse balade). */
+  /** Outing: poops and off-leash (long walk). */
   poop_small: boolean | null;
   poop_big: boolean | null;
   off_leash: boolean | null;
-  /** Faux signaux : objets joués. */
+  /** Fake cues: objects used. */
   cues: FakeCue[] | null;
-  /** Garde : nom de la personne + durée. */
+  /** Dog-sitting: the person's name + duration. */
   caregiver: string | null;
   duration_minutes: number | null;
-  /** Dressage : ordres travaillés (minuscules) + réussite 1-5. */
+  /** Training: commands practiced (lowercase) + success 1-5. */
   commands: string[] | null;
   success_rating: number | null;
-  /** Santé : poids si pesée. */
+  /** Health: weight if weighed. */
   weight_kg: number | null;
-  /** 'assistant' = insérée après validation d'une proposition du chat. */
+  /** 'assistant' = inserted after validating a chat proposal. */
   created_via: 'app' | 'assistant';
   created_at: string;
 }
 
 /**
- * Où Ubuntu a dormi cette nuit, relativement à la chambre (sa position
- * exacte est donnée par le panier). `on_bed` est un ancien choix conservé
- * pour les nuits déjà enregistrées.
+ * Where Ubuntu slept that night, relative to the bedroom (his exact
+ * position comes from the bed). `on_bed` is an old choice kept
+ * for nights already recorded.
  */
 export type NightLocation = 'outside_room' | 'in_room' | 'half_half' | 'on_bed';
 
 /**
- * Une nuit de dodo. Les vocalises de la nuit restent des épisodes orphelins
- * (session_id null, pas de vidéo) : on les lie par plage horaire.
+ * A night of sleep. Night vocalizations stay orphan episodes
+ * (session_id null, no video): they are linked by time range.
  */
 export interface Night {
   id: string;
@@ -204,14 +204,14 @@ export interface Night {
   ended_at: string;
   location: NightLocation;
   notes: string | null;
-  /** Où était le panier cette nuit-là (unités carte + zone). */
+  /** Where the bed was that night (map units + zone). */
   basket_x: number | null;
   basket_y: number | null;
   basket_space: Space | null;
   created_at: string;
 }
 
-/** Objet déplaçable du plan (tapis, panier) : position exacte partagée. */
+/** Movable map object (mat, bed): exact shared position. */
 export interface ObjectPosition {
   dog_id: string;
   object: 'mat' | 'basket';
@@ -221,8 +221,8 @@ export interface ObjectPosition {
 }
 
 /**
- * Exercice de dressage (ex-protocole Overall). La position du tapis n'est
- * plus saisie — les colonnes restent pour les anciennes sessions.
+ * Training exercise (formerly the Overall protocol). The mat position is
+ * no longer entered; the columns stay for old sessions.
  */
 export interface OverallSession {
   id: string;
@@ -237,18 +237,18 @@ export interface OverallSession {
   created_at: string;
 }
 
-/** Note libre attachée à une journée du Journal (ex. où était Ubuntu). */
+/** Free note attached to a Journal day (e.g. where Ubuntu was). */
 export interface DayNote {
   id: string;
   dog_id: string;
-  /** Jour au format AAAA-MM-JJ. */
+  /** Day in YYYY-MM-DD format. */
   day: string;
   content: string;
   updated_at: string;
   created_at: string;
 }
 
-/** Idée d'amélioration de l'app, saisie dans Réglages (simple stockage). */
+/** App improvement idea, entered in Settings (plain storage). */
 export interface AppImprovement {
   id: string;
   dog_id: string;
@@ -256,13 +256,13 @@ export interface AppImprovement {
   created_at: string;
 }
 
-/** Membres de la famille sur le plan de la maison. */
+/** Family members on the house map. */
 export type Person = 'greg' | 'fiona' | 'ubuntu';
 
-/** Membre humain de la famille (celui qui laisse Ubuntu seul). */
+/** Human family member (the one who leaves Ubuntu alone). */
 export type Participant = Exclude<Person, 'ubuntu'>;
 
-/** Espaces du plan : pièces, balcon, palier et dehors (forêt). */
+/** Map spaces: rooms, balcony, landing and outside (forest). */
 export type Space =
   | 'bureau'
   | 'chambre'
@@ -289,11 +289,11 @@ export interface PushToken {
   created_at: string;
 }
 
-/** Conversation avec l'assistant IA (partagée entre les membres du chien). */
+/** Conversation with the AI assistant (shared between the dog's members). */
 export interface AssistantConversation {
   id: string;
   dog_id: string;
-  /** Généré automatiquement après le premier échange. */
+  /** Generated automatically after the first exchange. */
   title: string | null;
   created_by: Participant | null;
   created_at: string;
@@ -301,10 +301,10 @@ export interface AssistantConversation {
 }
 
 /**
- * Entrée structurée proposée par l'assistant (tool propose_entries),
- * normalisée côté Edge Function : dates en ISO UTC, kind validé. L'app
- * l'insère dans `activities` après le tap VALIDER. `op` est absent sur les
- * messages d'avant l'arrivée des modifications (défaut : insertion).
+ * Structured entry proposed by the assistant (propose_entries tool),
+ * normalized in the Edge Function: dates in ISO UTC, kind validated. The app
+ * inserts it into `activities` after the VALIDER tap. `op` is missing on
+ * messages from before edits existed (default: insert).
  */
 export interface ProposalEntry {
   op?: 'insert';
@@ -325,7 +325,7 @@ export interface ProposalEntry {
   poop_big: boolean | null;
 }
 
-/** Modification ou suppression d'un événement existant (tool propose_changes). */
+/** Edit or deletion of an existing event (propose_changes tool). */
 export interface ProposalChange {
   op: 'update' | 'delete';
   table:
@@ -335,12 +335,12 @@ export interface ProposalChange {
     | 'overall_sessions'
     | 'observed_events';
   id: string;
-  /** update : champs déjà normalisés (heures en ISO UTC) ; delete : null. */
+  /** update: fields already normalized (times in ISO UTC); delete: null. */
   fields: Record<string, unknown> | null;
   label: string;
 }
 
-/** Clôture anticipée d'une session : fin avancée + vocalises suivantes écartées. */
+/** Early session close: end moved earlier + later vocalizations dismissed. */
 export interface ProposalTrim {
   op: 'trim_session';
   session_id: string;
@@ -356,14 +356,14 @@ export interface AssistantMessage {
   dog_id: string;
   role: 'user' | 'assistant';
   content: string;
-  /** Qui a écrit le message utilisateur (null pour l'assistant). */
+  /** Who wrote the user message (null for the assistant). */
   author: Participant | null;
   proposals: ProposalOp[] | null;
   proposal_status: 'pending' | 'confirmed' | 'dismissed' | null;
   created_at: string;
 }
 
-/** Document de la bibliothèque RAG (bucket `library`, indexé en chunks). */
+/** RAG library document (`library` bucket, indexed in chunks). */
 export interface LibraryDocument {
   id: string;
   dog_id: string;
@@ -376,7 +376,7 @@ export interface LibraryDocument {
   created_at: string;
 }
 
-/** Fiche du chien maintenue par l'assistant (et éditable à la main). */
+/** Dog profile maintained by the assistant (and editable by hand). */
 export interface AssistantProfile {
   dog_id: string;
   content: string;

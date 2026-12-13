@@ -5,16 +5,16 @@ const MIN = 60_000;
 describe('octaveX', () => {
   const W = 300;
 
-  it('ancre le présent au bord droit', () => {
+  it('anchors the present at the right edge', () => {
     expect(octaveX(0, 64 * MIN, W)).toBe(W);
   });
 
-  it('place la dernière minute sur la moitié droite (linéaire)', () => {
+  it('puts the last minute on the right half (linear)', () => {
     expect(octaveX(MIN, 64 * MIN, W)).toBe(W / 2);
     expect(octaveX(30_000, 64 * MIN, W)).toBe(W - W / 4);
   });
 
-  it('donne une bande égale à chaque octave dans la moitié gauche', () => {
+  it('gives each octave an equal band in the left half', () => {
     const span = 64 * MIN; // 6 octaves
     const half = W / 2;
     const band = half / 6;
@@ -24,7 +24,7 @@ describe('octaveX', () => {
     expect(octaveX(64 * MIN, span, W)).toBeCloseTo(0);
   });
 
-  it('reste monotone : plus vieux = plus à gauche', () => {
+  it('stays monotonic: older = further left', () => {
     const span = 90 * MIN;
     let prev = Infinity;
     for (const age of [0, 5_000, MIN, 3 * MIN, 10 * MIN, 45 * MIN, 90 * MIN]) {
@@ -34,32 +34,32 @@ describe('octaveX', () => {
     }
   });
 
-  it('retombe sur du linéaire pour les sessions courtes (≤ 2 min)', () => {
+  it('falls back to linear for short sessions (≤ 2 min)', () => {
     expect(octaveX(30_000, 2 * MIN, W)).toBe(W - W / 4);
     expect(octaveX(2 * MIN, 2 * MIN, W)).toBe(0);
   });
 
-  it('borne les âges hors plage', () => {
+  it('clamps out-of-range ages', () => {
     expect(octaveX(-5_000, 64 * MIN, W)).toBe(W);
     expect(octaveX(120 * MIN, 64 * MIN, W)).toBe(0);
   });
 });
 
 describe('octaveCount / octaveBoundaries', () => {
-  it('compte les octaves nécessaires', () => {
+  it('counts the octaves needed', () => {
     expect(octaveCount(MIN)).toBe(1);
     expect(octaveCount(64 * MIN)).toBe(6);
     expect(octaveCount(240 * MIN)).toBe(8);
   });
 
-  it('liste les frontières 1, 2, 4… min sous la durée', () => {
+  it('lists the 1, 2, 4… min boundaries below the span', () => {
     expect(octaveBoundaries(10 * MIN)).toEqual([MIN, 2 * MIN, 4 * MIN, 8 * MIN]);
     expect(octaveBoundaries(90_000)).toEqual([]);
   });
 });
 
 describe('volumeFraction', () => {
-  it('grimpe avec le volume, bornée à 0.18..1', () => {
+  it('grows with volume, clamped to 0.18..1', () => {
     expect(volumeFraction(0.003)).toBeCloseTo(0.18);
     expect(volumeFraction(0.08)).toBe(1);
     expect(volumeFraction(0.75)).toBe(1);
@@ -69,7 +69,7 @@ describe('volumeFraction', () => {
     expect(high).toBeGreaterThan(low);
   });
 
-  it('valeur médiane sans mesure (épisode manuel)', () => {
+  it('middle value without a measurement (manual episode)', () => {
     expect(volumeFraction(null)).toBe(0.55);
     expect(volumeFraction(undefined)).toBe(0.55);
   });

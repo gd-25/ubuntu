@@ -6,10 +6,10 @@ import Svg, { Circle } from 'react-native-svg';
 import { MAP_H, MAP_W, type Spot } from '@/lib/house';
 
 /**
- * Petits points très discrets sur les points aimantés du plan, affichés
- * pendant un drag. La liste dépend de ce qu'on déplace : tous les points
- * pour un avatar (extérieur compris), les points intérieurs autorisés
- * pour le tapis et le panier.
+ * Very discreet small dots on the map's snap points, shown
+ * during a drag. The list depends on what is moved: all points
+ * for an avatar (outdoor included), the allowed indoor points
+ * for the mat and the bed.
  */
 export const GridDots = memo(function GridDots({ night, spots }: { night: boolean; spots: Spot[] }) {
   const fill = night ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)';

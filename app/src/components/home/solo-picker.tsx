@@ -23,7 +23,7 @@ const LOCATIONS: { value: HumanLocation; label: string }[] = [
   { value: 'dehors', label: 'DEHORS' },
 ];
 
-/** Avatars famille (mêmes sprites que le plan). */
+/** Family avatars (same sprites as the map). */
 const AVATARS: Record<Exclude<Person, 'ubuntu'>, { source: number; w: number; h: number }> = {
   greg: { source: require('../../../assets/images/avatars/greg.png'), w: 22, h: 30 },
   fiona: { source: require('../../../assets/images/avatars/fio.png'), w: 24, h: 32 },
@@ -36,20 +36,20 @@ const PARTICIPANTS: { value: Participant; label: string }[] = [
   { value: 'greg', label: 'GREG' },
 ];
 
-/** Fond « en bas de l'immeuble » : herbe, sentier, deux sapins pixel sur
- * les côtés (l'avatar occupe le centre). `none` : rien n'est rogné, et les
- * aplats (herbe, sentier) supportent l'étirement sans se déformer. */
+/** "Downstairs" background: grass, path, two pixel fir trees on
+ * the sides (the avatar takes the center). `none`: nothing is cropped, and the
+ * flat areas (grass, path) stretch without distortion. */
 function DownstairsBackground() {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 132 44" preserveAspectRatio="none">
       <Rect x={0} y={0} width={132} height={44} fill="#78C050" />
       <Rect x={0} y={0} width={66} height={22} fill="#86CC5E" />
       <Rect x={66} y={22} width={66} height={22} fill="#86CC5E" />
-      {/* Sentier au sol */}
+      {/* Path on the ground */}
       <Rect x={0} y={28} width={132} height={12} fill="#D8B078" />
       <Rect x={0} y={28} width={132} height={1.5} fill="#BC9258" />
       <Rect x={0} y={38.5} width={132} height={1.5} fill="#BC9258" />
-      {/* Deux sapins sur les côtés, au-dessus du sentier */}
+      {/* Two fir trees on the sides, above the path */}
       {[8, 110].map((x) => (
         <G key={`t${x}`}>
           <Rect x={x + 5} y={22} width={4} height={5} fill="#7A4A28" />
@@ -63,9 +63,9 @@ function DownstairsBackground() {
 }
 
 /**
- * Case commune aux trois sections : un visuel de hauteur FIXE (emoji,
- * avatar ou scène) au-dessus d'un libellé — toutes les cases ont la même
- * hauteur et la même structure. Sélection : bordure accent épaisse.
+ * Cell shared by the three sections: a FIXED-height visual (emoji,
+ * avatar or scene) above a label; all cells have the same
+ * height and the same structure. Selected: thick accent border.
  */
 function PickOption({
   visual,
@@ -99,13 +99,13 @@ function PickOption({
   );
 }
 
-/** Titre de section (même style dans le picker et la sheet de session). */
+/** Section title (same style in the picker and the session sheet). */
 function SectionTitle({ children }: { children: ReactNode }) {
   const colors = useTheme();
   return <Text style={[styles.title, { color: colors.accent }]}>{children}</Text>;
 }
 
-/** Section 1 : l'état d'Ubuntu au moment du départ. */
+/** Section 1: Ubuntu's state at departure. */
 export function DepartureStateRow({
   title = 'IL ÉTAIT COMMENT AU DÉPART ?',
   value,
@@ -115,7 +115,7 @@ export function DepartureStateRow({
   title?: string;
   value: DepartureState | null;
   onPick: (state: DepartureState) => void;
-  /** Contenu optionnel à droite du titre (ex. la croix de fermeture). */
+  /** Optional content right of the title (e.g. the close cross). */
   header?: ReactNode;
 }) {
   return (
@@ -139,7 +139,7 @@ export function DepartureStateRow({
   );
 }
 
-/** Section 2 : qui participe (décoché = pas dans l'appartement du tout). */
+/** Section 2: who takes part (unchecked = not in the apartment at all). */
 export function ParticipantsRow({
   title = 'QUI PARTICIPE ?',
   value,
@@ -177,9 +177,9 @@ export function ParticipantsRow({
   );
 }
 
-/** Section 3 : où sera (était) CE participant — son avatar sur trois fonds.
- * Une ligne par participant : Fiona peut être dans le couloir pendant que
- * Greg est en bas. */
+/** Section 3: where THIS participant will be (was); their avatar on three backgrounds.
+ * One row per participant: Fiona can be in the hallway while
+ * Greg is downstairs. */
 export function HumanLocationRow({
   title,
   person,
@@ -187,7 +187,7 @@ export function HumanLocationRow({
   onPick,
 }: {
   title: string;
-  /** Le participant concerné (son avatar est posé sur les scènes). */
+  /** The participant concerned (their avatar is placed on the scenes). */
   person: Participant;
   value: HumanLocation | null;
   onPick: (location: HumanLocation) => void;
@@ -233,19 +233,19 @@ export function HumanLocationRow({
   );
 }
 
-/** Titre de la ligne de localisation d'un participant. */
+/** Title of a participant's location row. */
 export function locationRowTitle(person: Participant, past: boolean): string {
   const name = person === 'fiona' ? 'FIONA' : 'GREG';
   return past ? `OÙ ÉTAIT ${name} ?` : `OÙ SERA ${name} ?`;
 }
 
 /**
- * Mini-picker affiché juste après le tap SOLO : (1) l'état d'Ubuntu au
- * moment du départ (la variable la plus prédictive), (2) qui participe à
- * l'exercice (les deux par défaut ; décocher quelqu'un = il n'était pas
- * dans l'appartement du tout) et (3) où sera CHAQUE participant pendant
- * la session — une ligne par participant coché. Le panneau se ferme tout
- * seul quand l'état et toutes les localisations sont répondus.
+ * Mini-picker shown right after the SOLO tap: (1) Ubuntu's state at
+ * departure (the most predictive variable), (2) who takes part in
+ * the exercise (both by default; unchecking someone = they were not
+ * in the apartment at all) and (3) where EACH participant will be during
+ * the session, one row per checked participant. The panel closes
+ * by itself once the state and all locations are answered.
  */
 export function SoloPicker({
   top,
@@ -257,21 +257,21 @@ export function SoloPicker({
   onDismiss,
 }: {
   top: number;
-  /** Palier suggéré (minutes) — pré-sélectionné, modifiable en un tap. */
+  /** Suggested level (minutes), preselected, changeable in one tap. */
   suggestedMinutes: number | null;
   onPickState: (state: DepartureState) => void;
-  /** Localisation d'UN participant (appelé une fois par ligne). */
+  /** Location of ONE participant (called once per row). */
   onPickLocation: (person: Participant, location: HumanLocation) => void;
   onPickParticipants: (participants: Participant[]) => void;
-  /** Durée visée de la session (minutes). */
+  /** Target session duration (minutes). */
   onPickTarget: (minutes: number) => void;
   onDismiss: () => void;
 }) {
   const colors = useTheme();
   const [pickedState, setPickedState] = useState<DepartureState | null>(null);
   const [target, setTarget] = useState<number | null>(suggestedMinutes);
-  // La suggestion peut arriver après le montage (requête async) : elle
-  // pré-sélectionne le palier tant que l'utilisateur n'a rien choisi.
+  // The suggestion can arrive after mount (async request): it
+  // preselects the level as long as the user has not picked anything.
   const [prevSuggested, setPrevSuggested] = useState(suggestedMinutes);
   if (suggestedMinutes !== prevSuggested) {
     setPrevSuggested(suggestedMinutes);
@@ -284,8 +284,8 @@ export function SoloPicker({
   const [participants, setParticipants] = useState<Participant[]>(['fiona', 'greg']);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /** Ferme le panneau (un instant après) quand tout est répondu :
-      l'état + la localisation de CHAQUE participant coché. */
+  /** Closes the panel (a moment later) once everything is answered:
+      the state + the location of EACH checked participant. */
   const maybeClose = (
     state: DepartureState | null,
     nextLocations: Record<Participant, HumanLocation | null>,
@@ -307,7 +307,7 @@ export function SoloPicker({
     onPickTarget(minutes);
   };
 
-  /** Chips de durée : les paliers usuels + la suggestion (dédupliqués). */
+  /** Duration chips: the usual levels + the suggestion (deduplicated). */
   const targetChoices = Array.from(
     new Set([5, 15, 30, 60, 120, ...(suggestedMinutes ? [suggestedMinutes] : [])])
   ).sort((a, b) => a - b);
@@ -319,7 +319,7 @@ export function SoloPicker({
     maybeClose(pickedState, next, participants);
   };
 
-  /** Coche/décoche un participant (au moins un doit rester). */
+  /** Checks/unchecks a participant (at least one must remain). */
   const toggleParticipant = (who: Participant) => {
     const next = participants.includes(who)
       ? participants.filter((p) => p !== who)
@@ -352,8 +352,8 @@ export function SoloPicker({
           </Pressable>
         }
       />
-      {/* Le levier n°1 : partir quand il suit = ~13 % de vocalises en
-          moyenne, contre ~2 % endormi. Un rappel, pas un interdit. */}
+      {/* Lever #1: leaving while he follows us = ~13 % vocalization on
+          average, vs ~2 % when asleep. A reminder, not a ban. */}
       {pickedState === 'following' ? (
         <View style={[styles.warning, { borderColor: colors.danger }]}>
           <Text style={[styles.warningText, { color: colors.danger }]}>
@@ -362,7 +362,7 @@ export function SoloPicker({
           </Text>
         </View>
       ) : null}
-      {/* Palier visé : pré-rempli par la suggestion, modifiable en un tap. */}
+      {/* Target level: pre-filled by the suggestion, changeable in one tap. */}
       <SectionTitle>
         OBJECTIF DE DURÉE ?{suggestedMinutes ? ` (SUGGÉRÉ : ${suggestedMinutes} MIN)` : ''}
       </SectionTitle>
@@ -392,7 +392,7 @@ export function SoloPicker({
         })}
       </View>
       <ParticipantsRow value={participants} onToggle={toggleParticipant} />
-      {/* Une ligne de localisation PAR participant coché. */}
+      {/* One location row PER checked participant. */}
       {PARTICIPANTS.filter(({ value }) => participants.includes(value)).map(({ value }) => (
         <HumanLocationRow
           key={value}
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
-  // Case commune : visuel 44 de haut + libellé — même hauteur partout.
+  // Shared cell: 44-high visual + label; same height everywhere.
   option: {
     flex: 1,
     alignItems: 'center',

@@ -19,9 +19,9 @@ import { supabase } from '@/lib/supabase';
 const DURATIONS = [2, 5, 10, 15, 20, 30] as const;
 
 /**
- * Exercice de dressage (ex-protocole Overall) : date, durée et description
- * libre de ce qui a été travaillé. Plus de positionnement du tapis — les
- * anciennes sessions gardent leur position, les nouvelles n'en ont pas.
+ * Training exercise (formerly the Overall protocol): date, duration and free
+ * description of what was practiced. No more mat positioning; old
+ * sessions keep their position, new ones have none.
  */
 export function OverallModal({
   visible,
@@ -35,9 +35,9 @@ export function OverallModal({
   visible: boolean;
   topOffset: number;
   dogId: string | null;
-  /** Exercices déjà notés aujourd'hui. */
+  /** Exercises already logged today. */
   todayCount: number;
-  /** Objectif quotidien (paramétrable dans Réglages). */
+  /** Daily goal (configurable in Settings). */
   goal: number;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -47,8 +47,8 @@ export function OverallModal({
   const [duration, setDuration] = useState<number>(5);
   const [notes, setNotes] = useState('');
 
-  // Réinitialise le formulaire à chaque ouverture (ajustement pendant le
-  // rendu — pas de setState dans un effet).
+  // Resets the form on every opening (adjusted during
+  // render; no setState in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);

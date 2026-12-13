@@ -7,9 +7,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { BASKET_H, BASKET_W, MAP_H, MAP_W, type Spot } from '@/lib/house';
 
 /**
- * Reconstitution d'un focus sur le plan : la carte entière rendue en
- * zoom dans une fenêtre rognée, centrée sur `center`, avec le panier
- * dessiné à sa position. Utilisée par la modale Dodo (« Position du
+ * Rebuilt close-up of the map: the whole map rendered
+ * zoomed in a cropped window, centered on `center`, with the bed
+ * drawn at its position. Used by the Dodo modal (« Position du
  * panier »).
  */
 export function MapFocus({

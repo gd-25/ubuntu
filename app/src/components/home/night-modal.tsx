@@ -18,17 +18,17 @@ import { spaceAt, SPACE_LABELS, type Spot } from '@/lib/house';
 import { supabase } from '@/lib/supabase';
 import type { NightLocation } from '@/lib/types';
 
-/** Où a-t-il dormi, relativement à la chambre (le panier donne le reste). */
+/** Where he slept, relative to the bedroom (the bed gives the rest). */
 const LOCATIONS: { value: NightLocation; emoji: string; label: string }[] = [
   { value: 'in_room', emoji: '🛏', label: 'DANS LA CHAMBRE' },
   { value: 'outside_room', emoji: '🚪', label: 'EN DEHORS' },
   { value: 'half_half', emoji: '🌗', label: 'MOITIÉ MOITIÉ' },
 ];
 
-/** On peut noter la nuit dernière ou remonter jusqu'à 2 nuits en arrière. */
+/** Last night can be logged, or up to 2 nights back. */
 const NIGHT_OFFSETS = [0, 1, 2] as const;
 
-/** « NUIT DU 20 » : jour du coucher pour la nuit à `offset`. */
+/** « NUIT DU 20 »: bedtime day for the night at `offset`. */
 function nightLabel(offset: number): string {
   const start = new Date();
   start.setDate(start.getDate() - offset - 1);
@@ -36,12 +36,12 @@ function nightLabel(offset: number): string {
 }
 
 /**
- * Nuit de dodo : quelle nuit + où (relativement à la chambre) + plage
- * horaire. Les couinements de la nuit détectés par YAMNet sont des épisodes
- * orphelins (sans session ni vidéo) : on les lie par plage horaire — le
- * compte est annoncé à la sauvegarde, la timeline se lit dans le détail.
+ * Night of sleep: which night + where (relative to the bedroom) + time
+ * range. Night whines detected by YAMNet are orphan episodes
+ * (no session, no video): they are linked by time range; the
+ * count is announced on save, the timeline is in the detail screen.
  */
-export function DodoModal({
+export function NightModal({
   visible,
   openId,
   topOffset,
@@ -52,15 +52,15 @@ export function DodoModal({
   onSaved,
 }: {
   visible: boolean;
-  /** Incrémenté à chaque OUVERTURE depuis le bouton : reset du formulaire.
-      Une réouverture après repositionnement du panier garde le même id
-      (l'état saisi est conservé). */
+  /** Incremented on each OPENING from the button: form reset.
+      Reopening after moving the bed keeps the same id
+      (the entered state is kept). */
   openId: number;
   topOffset: number;
   dogId: string | null;
-  /** Position actuelle du panier (centre, unités carte). */
+  /** Current bed position (center, map units). */
   basketPos: Spot;
-  /** Ferme la modale pour replacer le panier sur le plan. */
+  /** Closes the modal to move the bed on the map. */
   onRepositionBasket: () => void;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -73,9 +73,9 @@ export function DodoModal({
   const [bedTime, setBedTime] = useState<Date>(new Date());
   const [wakeTime, setWakeTime] = useState<Date>(new Date());
 
-  // Réinitialise le formulaire à chaque NOUVELLE ouverture (openId), pas
-  // à la réouverture après repositionnement du panier (ajustement pendant
-  // le rendu — pas de setState dans un effet).
+  // Resets the form on every NEW opening (openId), not
+  // on reopening after moving the bed (adjusted during
+  // render; no setState in an effect).
   const [lastOpenId, setLastOpenId] = useState(openId);
   if (openId !== lastOpenId) {
     setLastOpenId(openId);
@@ -92,9 +92,9 @@ export function DodoModal({
 
   const save = async () => {
     if (!dogId || !location) return;
-    // La nuit choisie recule lever ET coucher de `nightOffset` jours ; le
-    // coucher est la veille dès qu'il est plus tard que le lever
-    // (23 h 00 → 08 h 00). Les deux heures sont éditables.
+    // The chosen night moves wake-up AND bedtime back by `nightOffset` days;
+    // bedtime is the day before as soon as it is later than wake-up
+    // (23:00 → 08:00). Both times are editable.
     const started = new Date(bedTime);
     const ended = new Date(wakeTime);
     started.setDate(started.getDate() - nightOffset);
@@ -116,8 +116,8 @@ export function DodoModal({
       return;
     }
 
-    // Vocalises de la nuit : les épisodes YAMNet de la plage (orphelins —
-    // la nuit n'est pas une session, il n'y a pas de vidéo).
+    // Night vocalizations: the YAMNet episodes in the range (orphans;
+    // a night is not a session, there is no video).
     const { count } = await supabase
       .from('vocal_episodes')
       .select('id', { count: 'exact', head: true })

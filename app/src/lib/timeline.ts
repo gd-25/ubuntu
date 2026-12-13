@@ -1,25 +1,25 @@
 /**
- * Mapping temporel de la frise des vocalises.
+ * Time mapping of the vocalization timeline.
  *
- * Échelle « octave » (panneau live) : la dernière minute occupe la moitié
- * droite de la piste (linéaire), puis chaque doublement d'ancienneté
- * (1-2 min, 2-4, 4-8…) occupe une bande de largeur égale dans la moitié
- * gauche. Le présent avance au pixel près, le passé se compresse sans
- * disparaître : une session de 4 h ne compte que 8 octaves.
+ * "Octave" scale (live panel): the last minute takes the right half
+ * of the track (linear), then each doubling of age
+ * (1-2 min, 2-4, 4-8…) takes an equal-width band in the left
+ * half. The present moves pixel by pixel, the past compresses without
+ * disappearing: a 4 h session only has 8 octaves.
  */
 
 const LAST_MINUTE_MS = 60_000;
 
-/** Nombre d'octaves nécessaires pour couvrir `spanMs` (au moins 1). */
+/** Number of octaves needed to cover `spanMs` (at least 1). */
 export function octaveCount(spanMs: number): number {
   if (spanMs <= LAST_MINUTE_MS) return 1;
   return Math.max(1, Math.ceil(Math.log2(spanMs / LAST_MINUTE_MS)));
 }
 
 /**
- * Position x (0..width) d'un instant vieux de `ageMs` par rapport au bord
- * droit de la piste. Sessions ≤ 2 min : tout tient dans une échelle
- * linéaire simple (l'octave n'apporte rien).
+ * x position (0..width) of a moment `ageMs` old relative to the track's
+ * right edge. Sessions ≤ 2 min: everything fits in a simple linear
+ * scale (octaves add nothing).
  */
 export function octaveX(ageMs: number, spanMs: number, width: number): number {
   const age = Math.min(Math.max(ageMs, 0), spanMs);
@@ -35,7 +35,7 @@ export function octaveX(ageMs: number, spanMs: number, width: number): number {
   return Math.max(0, half - (k / octaves) * half);
 }
 
-/** Anciennetés (ms) des frontières d'octaves à marquer : 1, 2, 4, 8… min. */
+/** Ages (ms) of the octave boundaries to mark: 1, 2, 4, 8… min. */
 export function octaveBoundaries(spanMs: number): number[] {
   if (spanMs <= 2 * LAST_MINUTE_MS) return [];
   const boundaries: number[] = [];
@@ -44,9 +44,9 @@ export function octaveBoundaries(spanMs: number): number[] {
 }
 
 /**
- * Hauteur relative (0..1) d'un segment selon son volume (peak_rms 0..1).
- * Échelle log entre ~0.003 (couinement discret) et 0.08 (aboiement fort) —
- * mêmes repères que formatVolume(). Sans mesure (épisode manuel) : 0.55.
+ * Relative height (0..1) of a segment from its volume (peak_rms 0..1).
+ * Log scale between ~0.003 (quiet whine) and 0.08 (loud bark);
+ * same reference points as formatVolume(). Without a measurement (manual episode): 0.55.
  */
 export function volumeFraction(peakRms: number | null | undefined): number {
   if (peakRms == null || peakRms <= 0) return 0.55;

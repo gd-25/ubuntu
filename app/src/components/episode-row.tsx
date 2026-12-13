@@ -13,7 +13,7 @@ import {
 } from '@/lib/format';
 import type { VocalEpisode } from '@/lib/types';
 
-/** Bouton pixel « voir le clip vidéo » d'un épisode (URL signée 1 h). */
+/** Pixel "watch the video clip" button for an episode (1 h signed URL). */
 export function ClipButton({ clipPath }: { clipPath: string }) {
   const colors = useTheme();
   const [isOpening, setIsOpening] = useState(false);
@@ -48,9 +48,9 @@ export function ClipButton({ clipPath }: { clipPath: string }) {
 }
 
 /**
- * Ligne d'épisode vocal (heure · type · durée · VOL n/5 · ▶ CLIP),
- * partagée entre le détail de session et le panneau live. `children`
- * accueille les actions optionnelles (ÉCARTER / ✕ du détail).
+ * Vocal episode row (time · type · duration · VOL n/5 · ▶ CLIP),
+ * shared by the session detail and the live panel. `children`
+ * holds the optional actions (ÉCARTER / ✕ in the detail).
  */
 export function EpisodeRow({
   episode,
@@ -60,8 +60,8 @@ export function EpisodeRow({
   children?: React.ReactNode;
 }) {
   const colors = useTheme();
-  // Couinement promu depuis « Autres bruits » : son clip vit dans le
-  // sous-dossier noises/ — la ligne s'affiche en bleu pour le repérer.
+  // Whine promoted from "Other noises": its clip lives in the
+  // noises/ subfolder; the row shows in blue to spot it.
   const isPromotedNoise = episode.clip_path?.includes('/noises/') ?? false;
   return (
     <View style={[styles.row, episode.dismissed && styles.dismissed]}>
@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexShrink: 1,
   },
-  // Épisode écarté : visible mais grisé (il reste consultable, clip inclus).
+  // Dismissed episode: visible but grayed out (still viewable, clip included).
   dismissed: {
     opacity: 0.45,
   },

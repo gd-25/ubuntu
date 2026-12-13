@@ -2,11 +2,11 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// MARK: - Config partagée app ↔ widget (App Group)
+// MARK: - Shared app ↔ widget config (App Group)
 
-/// L'app écrit ici via ExtensionStorage (src/lib/widget.ts) : la config de
-/// l'edge function (dogId/URL/secret), l'état de session (sessionStartedAt)
-/// et les minutes de solitude du jour. Le widget et ses App Intents lisent.
+/// The app writes here via ExtensionStorage (src/lib/widget.ts): the edge
+/// function config (dogId/URL/secret), the session state (sessionStartedAt)
+/// and today's alone minutes. The widget and its App Intents read them.
 enum Shared {
   static let suite = "group.com.gregdeshusses.ubuntu"
 
@@ -20,8 +20,8 @@ enum Shared {
     dogId?.isEmpty == false && functionUrl?.isEmpty == false && secret?.isEmpty == false
   }
 
-  /// Début de session poussé par l'app (0 = aucune) : secours hors ligne
-  /// et affichage instantané quand on agit depuis l'app.
+  /// Session start pushed by the app (0 = none): offline fallback
+  /// and instant display when acting from the app.
   static var appSessionStart: Date? {
     let epoch = defaults?.double(forKey: "sessionStartedAt") ?? 0
     return epoch > 0 ? Date(timeIntervalSince1970: epoch) : nil
@@ -30,8 +30,8 @@ enum Shared {
   static var soloMinutes: Int { Int(defaults?.double(forKey: "soloMinutes") ?? 0) }
   static var soloGoal: Int { max(1, Int(defaults?.double(forKey: "soloGoal") ?? 15)) }
 
-  // Snapshot du dernier statut réseau. Stocké en String : simple et
-  // symétrique avec ce que sait écrire ExtensionStorage côté JS.
+  // Snapshot of the last network status. Stored as a String: simple and
+  // symmetric with what ExtensionStorage can write from JS.
   static func writeSnapshot(_ status: StatusResponse) {
     guard let data = try? JSONEncoder().encode(status),
       let text = String(data: data, encoding: .utf8)
@@ -46,8 +46,8 @@ enum Shared {
     return try? JSONDecoder().decode(StatusResponse.self, from: data)
   }
 
-  // Petit canal d'erreur : un intent qui échoue n'a aucun retour visuel,
-  // alors on affiche l'échec dans le widget pendant quelques minutes.
+  // Small error channel: a failing intent has no visual feedback,
+  // so the failure is shown in the widget for a few minutes.
   static func writeError(_ message: String) {
     defaults?.set(message, forKey: "widget.lastError")
     defaults?.set(Date().timeIntervalSince1970, forKey: "widget.lastErrorAt")
@@ -66,7 +66,7 @@ enum Shared {
   }
 }
 
-// MARK: - Client de l'Edge Function widget-actions
+// MARK: - widget-actions Edge Function client
 
 struct SessionInfo: Codable {
   let id: String
@@ -123,7 +123,7 @@ enum WidgetAPI {
   }
 }
 
-// MARK: - App Intents (les deux boutons)
+// MARK: - App Intents (the two buttons)
 
 struct RecordWalkIntent: AppIntent {
   static var title: LocalizedStringResource = "Enregistrer une balade"
@@ -150,7 +150,7 @@ struct StartSoloIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     do {
       let data = try await WidgetAPI.post(action: "solo")
-      // Affichage immédiat, sans attendre le refetch de la timeline.
+      // Immediate display, without waiting for the timeline refetch.
       if let status = try? JSONDecoder().decode(StatusResponse.self, from: data) {
         Shared.writeSnapshot(StatusResponse(session: status.session, last_walk: nil))
         if let start = status.session?.started_at_epoch {
@@ -159,7 +159,7 @@ struct StartSoloIntent: AppIntent {
       }
       Shared.clearError()
     } catch WidgetAPIError.http(409, _) {
-      // Une session est déjà en cours : le refresh l'affichera.
+      // A session is already running: the refresh will show it.
       Shared.clearError()
     } catch {
       Shared.writeError("SESSION NON DÉMARRÉE")
@@ -186,8 +186,8 @@ struct UbuntuEntry: TimelineEntry {
 }
 
 struct UbuntuProvider: TimelineProvider {
-  /// Entrée construite hors réseau : état poussé par l'app + dernier
-  /// snapshot réseau (pour le % de sagesse).
+  /// Entry built offline: state pushed by the app + last
+  /// network snapshot (for the % calm).
   private func offlineEntry(error: String? = nil) -> UbuntuEntry {
     let snapshot = Shared.readSnapshot()
     var session: SessionInfo? = nil
@@ -218,7 +218,7 @@ struct UbuntuProvider: TimelineProvider {
       var entry: UbuntuEntry
       if Shared.isConfigured, let fresh = try? await WidgetAPI.status() {
         Shared.writeSnapshot(fresh)
-        // L'app group reste cohérent même si l'app n'a pas tourné.
+        // The app group stays consistent even if the app has not run.
         Shared.defaults?.set(
           fresh.session?.started_at_epoch ?? 0, forKey: "sessionStartedAt")
         entry = UbuntuEntry(
@@ -228,15 +228,15 @@ struct UbuntuProvider: TimelineProvider {
       } else {
         entry = offlineEntry(error: Shared.recentError())
       }
-      // Session en cours : refresh toutes les 5 min pour le % de sagesse
-      // (la durée est un timer live, elle). Sinon toutes les 30 min.
+      // Session running: refresh every 5 min for the % calm
+      // (the duration is a live timer). Otherwise every 30 min.
       let next = Date().addingTimeInterval(entry.session != nil ? 5 * 60 : 30 * 60)
       completion(Timeline(entries: [entry], policy: .after(next)))
     }
   }
 }
 
-// MARK: - Palette pixel (reprend constants/theme.ts)
+// MARK: - Pixel palette (mirrors constants/theme.ts)
 
 struct Palette {
   let background: Color
@@ -272,9 +272,9 @@ struct Palette {
     accentText: Color(red: 0.090, green: 0.098, blue: 0.157))  // #171928
 }
 
-// MARK: - Briques UI
+// MARK: - UI building blocks
 
-/// Bouton pixel : bordure épaisse, coins presque carrés, comme dans l'app.
+/// Pixel button: thick border, almost square corners, like in the app.
 struct PixelButton<I: AppIntent, Content: View>: View {
   let intent: I
   let filled: Bool
@@ -314,7 +314,7 @@ struct CalmPercentText: View {
   }
 }
 
-/// Durée qui tourne toute seule (timer système, zéro refresh de timeline).
+/// Duration that ticks by itself (system timer, zero timeline refresh).
 struct SessionTimerText: View {
   let start: Date
   var font: Font = .system(size: 15, weight: .semibold, design: .monospaced)
@@ -327,7 +327,7 @@ struct SessionTimerText: View {
   }
 }
 
-// MARK: - Widget d'accueil (systemSmall / systemMedium)
+// MARK: - Home screen widget (systemSmall / systemMedium)
 
 struct HomeWidgetView: View {
   let entry: UbuntuEntry
@@ -368,7 +368,7 @@ struct HomeWidgetView: View {
     .containerBackground(palette.background, for: .widget)
   }
 
-  // Session en cours : durée live + % de sagesse, SOLO devient un état.
+  // Session running: live duration + % calm, SOLO becomes a state.
   @ViewBuilder
   private func activeSession(start: Date) -> some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -400,7 +400,7 @@ struct HomeWidgetView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
-  // Pas de session : les deux boutons, plus la ligne d'infos en médium.
+  // No session: the two buttons, plus the info line in medium.
   @ViewBuilder
   private var idleButtons: some View {
     VStack(spacing: 6) {
@@ -437,9 +437,9 @@ struct HomeWidgetView: View {
   }
 }
 
-// MARK: - Écran de verrouillage
+// MARK: - Lock screen
 
-/// Rectangle : « 1h23 · 97% » en session, sinon les deux boutons.
+/// Rectangle: « 1h23 · 97% » in a session, otherwise the two buttons.
 struct AccessoryRectangularView: View {
   let entry: UbuntuEntry
 
@@ -487,7 +487,7 @@ struct AccessoryRectangularView: View {
   }
 }
 
-/// Cercle : % de sagesse en session, sinon jauge minutes solo du jour.
+/// Circle: % calm in a session, otherwise a gauge of today's solo minutes.
 struct AccessoryCircularView: View {
   let entry: UbuntuEntry
 
@@ -520,7 +520,7 @@ struct AccessoryCircularView: View {
   }
 }
 
-/// Ligne au-dessus de l'heure : état compact.
+/// Line above the clock: compact state.
 struct AccessoryInlineView: View {
   let entry: UbuntuEntry
 
@@ -554,7 +554,7 @@ struct LockWidgetView: View {
   }
 }
 
-// MARK: - Déclaration des widgets
+// MARK: - Widget declarations
 
 struct UbuntuHomeWidget: Widget {
   var body: some WidgetConfiguration {

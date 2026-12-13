@@ -56,7 +56,7 @@ export default function ActivityLogScreen() {
     router.back();
   };
 
-  /** "14:30" (aujourd'hui, heure locale) → Date, ou null si invalide. */
+  /** "14:30" (today, local time) → Date, or null if invalid. */
   const parseTodayTime = (value: string): Date | null => {
     const match = value.trim().match(/^(\d{1,2})[h:](\d{2})$/i);
     if (!match) return null;
@@ -81,7 +81,7 @@ export default function ActivityLogScreen() {
       return;
     }
     setIsSaving(true);
-    // Le trigger Postgres rattache automatiquement les épisodes de la plage.
+    // The Postgres trigger automatically attaches the episodes in the range.
     const { error } = await supabase.from('sessions').insert({
       dog_id: dog.id,
       trigger: 'manual',

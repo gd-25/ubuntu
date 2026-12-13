@@ -1,16 +1,16 @@
 import { supabase } from '@/lib/supabase';
 
-/** Objectifs quotidiens, paramétrables dans Réglages (table dog_goals). */
+/** Daily goals, configurable in Settings (dog_goals table). */
 export interface Goals {
-  /** Faux signaux par jour. */
+  /** Fake cues per day. */
   cues: number;
-  /** Sessions Overall par jour. */
+  /** Overall sessions per day. */
   overalls: number;
-  /** Minutes de solitude (sessions SOLO) par jour. */
+  /** Alone minutes (SOLO sessions) per day. */
   soloMinutes: number;
 }
 
-/** Valeurs par défaut tant qu'aucune ligne dog_goals n'existe. */
+/** Default values as long as no dog_goals row exists. */
 export const DEFAULT_GOALS: Goals = {
   cues: 10,
   overalls: 1,
@@ -23,7 +23,7 @@ interface DogGoalsRow {
   solo_minutes_per_day: number;
 }
 
-/** Objectifs du chien (valeurs par défaut si pas de ligne ou erreur réseau). */
+/** The dog's goals (default values if no row or a network error). */
 export async function fetchGoals(dogId: string): Promise<Goals> {
   const { data, error } = await supabase
     .from('dog_goals')
@@ -40,12 +40,12 @@ export async function fetchGoals(dogId: string): Promise<Goals> {
 }
 
 /**
- * Palier suggéré pour la PROCHAINE session (minutes), à partir des
- * dernières sessions d'exercice terminées :
- * - la dernière était agitée (< 80 % calme) → on redescend de moitié ;
- * - 3 sessions calmes de suite (≥ 95 %) → +25 % ;
- * - sinon on répète la durée de la dernière.
- * La durée monte derrière le calme, jamais devant.
+ * Suggested level for the NEXT session (minutes), based on the
+ * last finished exercise sessions:
+ * - the last one was restless (< 80 % calm) → go down by half;
+ * - 3 calm sessions in a row (≥ 95 %) → +25 %;
+ * - otherwise repeat the last one's duration.
+ * Duration follows calm, never leads it.
  */
 export async function suggestTargetMinutes(dogId: string): Promise<number> {
   const { data, error } = await supabase
@@ -68,7 +68,7 @@ export async function suggestTargetMinutes(dogId: string): Promise<number> {
   return base;
 }
 
-/** Enregistre les objectifs (upsert de la ligne du chien). */
+/** Saves the goals (upsert of the dog's row). */
 export async function saveGoals(dogId: string, goals: Goals): Promise<string | null> {
   const { error } = await supabase.from('dog_goals').upsert(
     {

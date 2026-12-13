@@ -11,10 +11,10 @@ import { formatDuration, rangeOnDay } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
 /**
- * Sortie a posteriori : heures de départ et d'arrivée, cacas (petit /
- * gros, boutons objets « 3D ») et lâché en liberté (grosse balade).
+ * After-the-fact outing: departure and arrival times, poops (small /
+ * big, "3D" object buttons) and off-leash (long walk).
  */
-export function SortieModal({
+export function OutingModal({
   visible,
   topOffset,
   dogId,
@@ -37,8 +37,8 @@ export function SortieModal({
   const [offLeash, setOffLeash] = useState(false);
   const [notes, setNotes] = useState('');
 
-  // Réinitialise le formulaire à chaque ouverture (ajustement pendant le
-  // rendu — pas de setState dans un effet).
+  // Resets the form on every opening (adjusted during
+  // render; no setState in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
@@ -56,8 +56,8 @@ export function SortieModal({
 
   const save = async () => {
     if (!dogId) return;
-    // Les deux heures vivent sur le jour choisi ; une arrivée avant le
-    // départ (ex. 23 h 50 → 00 h 20) passe au lendemain.
+    // Both times live on the chosen day; an arrival before the
+    // departure (e.g. 23:50 → 00:20) moves to the next day.
     const { start, end } = rangeOnDay(day, departure, arrival);
     const { error } = await supabase.from('activities').insert({
       dog_id: dogId,

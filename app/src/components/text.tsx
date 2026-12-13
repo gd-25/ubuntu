@@ -6,12 +6,12 @@ import {
   type TextProps,
 } from 'react-native';
 
-/** Police pixel unique de l'app (Pokemon Classic, un seul poids). */
+/** The app's single pixel font (Pokemon Classic, one weight). */
 export const APP_FONT = 'PokemonClassic';
 
 /**
- * Text/TextInput avec la police pixel imposée. La base est appliquée EN
- * DERNIER : un fontWeight hérité ferait retomber iOS sur la police système.
+ * Text/TextInput with the pixel font enforced. The base is applied
+ * LAST: an inherited fontWeight would make iOS fall back to the system font.
  */
 export function Text({ style, ...props }: TextProps) {
   return <RNText {...props} style={[style, styles.base]} />;

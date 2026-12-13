@@ -24,7 +24,7 @@ export function useDog() {
       .order('created_at', { ascending: true })
       .limit(1);
     if (error) {
-      console.warn('Chargement du profil du chien impossible :', error.message);
+      console.warn('Could not load the dog profile:', error.message);
       return null;
     }
     return (data?.[0] as Dog | undefined) ?? null;

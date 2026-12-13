@@ -52,7 +52,7 @@ import type {
   VocalEpisode,
 } from '@/lib/types';
 
-/** Ce qu'on peut ajouter a posteriori : une vocalise ou une observation. */
+/** What can be added after the fact: a vocalization or an observation. */
 type AddKind = EpisodeKind | 'sit' | 'down';
 
 const KINDS: { value: AddKind; label: string }[] = [
@@ -76,10 +76,10 @@ const EPISODE_DURATIONS = [
 ] as const;
 
 /**
- * Détail d'une session de solitude, en bottom sheet (comme le détail des
- * autres entrées du journal) : chronologie des vocalises, les deux stats
- * utiles (+ la durée), particularités inline et notes. Un bouton discret
- * ouvre la modale d'ajout d'un épisode raté par l'agent.
+ * Detail of an alone session, as a bottom sheet (like the detail of the
+ * other journal entries): vocalization timeline, the two useful stats
+ * (+ the duration), inline particulars and notes. A discreet button
+ * opens the modal to add an episode the agent missed.
  */
 export default function SessionDetailScreen() {
   const colors = useTheme();
@@ -90,13 +90,13 @@ export default function SessionDetailScreen() {
 
   const [session, setSession] = useState<Session | null>(null);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
-  // Part de la session réellement couverte par la caméra (0..1), d'après les
-  // heartbeats « listening » de l'agent. null = inconnu (requête échouée).
+  // Share of the session actually covered by the camera (0..1), from the
+  // agent's "listening" heartbeats. null = unknown (request failed).
   const [coverage, setCoverage] = useState<number | null>(null);
   const [episodes, setEpisodes] = useState<VocalEpisode[]>([]);
-  /** Observations (assis, couché, soulagement, panique) de la session. */
+  /** Observations (sit, down, relief, panic) of the session. */
   const [observations, setObservations] = useState<ObservedEvent[]>([]);
-  /** Bruits entendus pendant la session mais non retenus par l'agent. */
+  /** Noises heard during the session but not kept by the agent. */
   const [noises, setNoises] = useState<AmbientNoise[]>([]);
   const [promotingId, setPromotingId] = useState<string | null>(null);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -108,14 +108,14 @@ export default function SessionDetailScreen() {
   // 15 s live interval below (static once the session is closed).
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Modale « ajouter un épisode » (même UI que les modales de la Maison).
+  // "Add an episode" modal (same UI as the Home modals).
   const [episodeOpen, setEpisodeOpen] = useState(false);
   const [episodeKind, setEpisodeKind] = useState<AddKind>('whine');
   const [episodeTime, setEpisodeTime] = useState<Date>(new Date());
   const [episodeSeconds, setEpisodeSeconds] = useState<number>(10);
   const [isAddingEpisode, setIsAddingEpisode] = useState(false);
 
-  // Modale « nouvelle particularité » (liste éditable aussi dans Réglages).
+  // "New particular" modal (list also editable in Settings).
   const [tagOpen, setTagOpen] = useState(false);
   const [tagLabel, setTagLabel] = useState('');
 
@@ -139,8 +139,8 @@ export default function SessionDetailScreen() {
     setObservations((obsRes.data as ObservedEvent[] | null) ?? []);
   }, [id]);
 
-  /** Bruits de la session : rattachés par PLAGE HORAIRE (l'agent ne connaît
-      pas l'id de session au moment où il les enregistre). */
+  /** Session noises: attached by TIME RANGE (the agent does not know
+      the session id when it records them). */
   const fetchNoises = useCallback(
     async (row: Session) => {
       const endMs = row.ended_at ? new Date(row.ended_at).getTime() : Date.now();
@@ -153,7 +153,7 @@ export default function SessionDetailScreen() {
         .lte('started_at', new Date(endMs).toISOString())
         .order('started_at', { ascending: true });
       if (error) {
-        console.warn('Chargement des autres bruits impossible :', error.message);
+        console.warn('Could not load other noises:', error.message);
         return;
       }
       setNoises((data as AmbientNoise[] | null) ?? []);
@@ -182,9 +182,9 @@ export default function SessionDetailScreen() {
       ]);
       const row = sessionRes.data as Session | null;
       let tagRows: Tag[] = [];
-      // Couverture caméra : heartbeats « listening » de l'agent pendant la
-      // session (marge de 75 s après la fin — un heartbeat résume la minute
-      // écoulée). null si la requête échoue : on n'affiche pas de fausse alerte.
+      // Camera coverage: the agent's "listening" heartbeats during the
+      // session (75 s margin after the end; a heartbeat summarizes the minute
+      // just elapsed). null if the request fails: no false alarm is shown.
       let cov: number | null = null;
       if (row) {
         const [tagsRes, beatsRes] = await Promise.all([
@@ -236,10 +236,10 @@ export default function SessionDetailScreen() {
     };
   }, [id, fetchNoises]);
 
-  // Session encore EN COURS (ouverte depuis le panneau live) : les épisodes
-  // continuent d'arriver — refetch léger + bord droit de la frise toutes
-  // les 15 s, sans recharger tout l'écran (les notes en cours de frappe
-  // resteraient sinon écrasées).
+  // Session still RUNNING (opened from the live panel): episodes
+  // keep arriving; light refetch + right edge of the timeline every
+  // 15 s, without reloading the whole screen (notes being typed
+  // would be overwritten otherwise).
   useEffect(() => {
     if (!session || session.ended_at) return;
     const interval = setInterval(() => {
@@ -252,7 +252,7 @@ export default function SessionDetailScreen() {
   const toggleTag = async (tag: Tag) => {
     if (!session) return;
     const isSelected = selectedTagIds.has(tag.id);
-    // Optimiste : on met à jour l'UI puis on annule si la requête échoue.
+    // Optimistic: update the UI, then roll back if the request fails.
     setSelectedTagIds((prev) => {
       const next = new Set(prev);
       if (isSelected) next.delete(tag.id);
@@ -293,17 +293,17 @@ export default function SessionDetailScreen() {
     setTagOpen(false);
     setTagLabel('');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    // La nouvelle particularité est cochée pour cette session dans la foulée.
+    // The new particular is checked for this session right away.
     toggleTag(tag);
   };
 
   const addEpisode = async () => {
     if (!session) return;
-    // L'heure choisie s'applique sur le JOUR du début de la session.
+    // The chosen time applies to the DAY the session started.
     const start = new Date(session.started_at);
     start.setHours(episodeTime.getHours(), episodeTime.getMinutes(), 0, 0);
     setIsAddingEpisode(true);
-    // Assis / couché : une observation ponctuelle, pas une vocalise.
+    // Sit / down: a one-off observation, not a vocalization.
     const { error } =
       episodeKind === 'sit' || episodeKind === 'down'
         ? await supabase.from('observed_events').insert({
@@ -327,15 +327,15 @@ export default function SessionDetailScreen() {
     }
     setEpisodeOpen(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    // La frise et les stats (vue session_summaries) se recalculent.
+    // The timeline and stats (session_summaries view) are recomputed.
     fetchEpisodesAndSummary();
   };
 
   /**
-   * « C'était un couinement » : le bruit devient une vraie vocalise (avec
-   * son clip, qui échappe alors à la purge des 30 jours) et la ligne reste
-   * en base marquée `promoted` — c'est la trace d'un couinement raté par
-   * l'agent, matière première du futur recalibrage de YAMNet.
+   * "That was a whine": the noise becomes a real vocalization (with
+   * its clip, which then escapes the 30-day purge) and the row stays
+   * in the database marked `promoted`; it records a whine missed by
+   * the agent, raw material for the future YAMNet recalibration.
    */
   const promoteNoise = async (noise: AmbientNoise) => {
     if (!session) return;
@@ -392,7 +392,7 @@ export default function SessionDetailScreen() {
     ]);
   };
 
-  // ------------- Infos du départ (état, où, qui) éditables a posteriori
+  // ------------- Departure info (state, where, who), editable after the fact
 
   const pickDepartureState = async (state: DepartureState) => {
     if (!session) return;
@@ -409,7 +409,7 @@ export default function SessionDetailScreen() {
     }
   };
 
-  /** Localisation d'UN participant (Fiona couloir, Greg en bas…). */
+  /** Location of ONE participant (Fiona hallway, Greg downstairs…). */
   const pickHumanLocation = async (who: 'greg' | 'fiona', location: HumanLocation) => {
     if (!session) return;
     Haptics.selectionAsync();
@@ -434,7 +434,7 @@ export default function SessionDetailScreen() {
       : [...current, who];
     if (next.length === 0) return;
     Haptics.selectionAsync();
-    // Un participant décoché n'a pas de localisation : on la remet à null.
+    // An unchecked participant has no location: reset it to null.
     const patch = {
       participants: next,
       ...(next.includes('greg') ? {} : { greg_location: null }),
@@ -449,8 +449,8 @@ export default function SessionDetailScreen() {
     }
   };
 
-  /** Écarte (ou restaure) un faux positif de l'agent : gardé en base avec
-      son clip (futur jeu de données YAMNet), mais hors stats et frise. */
+  /** Dismisses (or restores) an agent false positive: kept in the database with
+      its clip (future YAMNet dataset), but out of the stats and timeline. */
   const toggleDismissed = async (episode: VocalEpisode) => {
     const next = !episode.dismissed;
     setEpisodes((prev) => prev.map((e) => (e.id === episode.id ? { ...e, dismissed: next } : e)));
@@ -466,7 +466,7 @@ export default function SessionDetailScreen() {
       return;
     }
     Haptics.selectionAsync();
-    // Les stats (vue session_summaries) excluent les épisodes écartés.
+    // The stats (session_summaries view) exclude dismissed episodes.
     fetchEpisodesAndSummary();
   };
 
@@ -519,8 +519,8 @@ export default function SessionDetailScreen() {
     );
   }
 
-  // Durée écoulée (jusqu'à maintenant si la session est en cours) et stats
-  // dérivées des épisodes non écartés : vocal, volume moyen, silences.
+  // Elapsed duration (until now if the session is running) and stats
+  // derived from non-dismissed episodes: vocal, average volume, silences.
   const sessionStartMs = new Date(session.started_at).getTime();
   const sessionEndMs = session.ended_at ? new Date(session.ended_at).getTime() : nowMs;
   const elapsedSeconds = Math.max(1, (sessionEndMs - sessionStartMs) / 1000);
@@ -535,7 +535,7 @@ export default function SessionDetailScreen() {
   const avgRms = rmsValues.length
     ? rmsValues.reduce((a, b) => a + b, 0) / rmsValues.length
     : null;
-  // Silences : début → 1er épisode, entre épisodes, dernier → fin/maintenant.
+  // Silences: start → 1st episode, between episodes, last → end/now.
   const silenceGaps: number[] = [];
   {
     let cursor = sessionStartMs;
@@ -552,11 +552,11 @@ export default function SessionDetailScreen() {
     : elapsedSeconds;
   const calmPercent = Math.max(0, Math.min(100, 100 * (1 - vocalSeconds / elapsedSeconds)));
 
-  // Même code couleur que le Journal : session réussie (≥ 90 % de calme)
-  // → pastille verte, sinon rouge.
+  // Same color code as the Journal: successful session (≥ 90 % calm)
+  // → green dot, otherwise red.
   const titleDot = summary && summary.calm_percent >= 90 ? '🟢' : '🔴';
 
-  // Épisodes et observations fusionnés, en ordre chronologique.
+  // Episodes and observations merged, in chronological order.
   const timeline: { at: string; episode?: VocalEpisode; obs?: ObservedEvent }[] = [
     ...episodes.map((episode) => ({ at: episode.started_at, episode })),
     ...observations.map((obs) => ({ at: obs.at, obs })),
@@ -568,8 +568,8 @@ export default function SessionDetailScreen() {
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
-      // L'input des notes vit tout en bas de la sheet : quand le clavier
-      // s'ouvre, la ScrollView se rehausse pour garder le champ visible.
+      // The notes input lives at the very bottom of the sheet: when the keyboard
+      // opens, the ScrollView moves up to keep the field visible.
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled">
       <Text style={[styles.title, { color: colors.text }]}>
@@ -598,8 +598,8 @@ export default function SessionDetailScreen() {
         />
       </View>
 
-      {/* Caméra muette ou partiellement à l'écoute : on le dit plutôt que
-          d'afficher un « 100 % calme » qui ne repose sur rien. */}
+      {/* Camera silent or only partly listening: say so rather than
+          showing a "100 % calm" that rests on nothing. */}
       {coverage !== null && coverage < 0.8 ? (
         <View
           style={[
@@ -614,7 +614,7 @@ export default function SessionDetailScreen() {
         </View>
       ) : null}
 
-      {/* ------------------------------------------------------- Frise */}
+      {/* ---------------------------------------------------- Timeline */}
       <DialogLabel>CHRONOLOGIE</DialogLabel>
       <EpisodeTimeline
         episodes={episodes.filter((e) => !e.dismissed)}
@@ -623,7 +623,7 @@ export default function SessionDetailScreen() {
         nowMs={nowMs}
       />
 
-      {/* ------ Détail des épisodes ET observations, en ordre chrono */}
+      {/* ------ Episode AND observation details, in chronological order */}
       {timeline.map(({ episode, obs }) => {
         return episode ? (
           <EpisodeRow key={episode.id} episode={episode}>
@@ -667,7 +667,7 @@ export default function SessionDetailScreen() {
         </Text>
       </Pressable>
 
-      {/* ----------------------------------------------- Particularités */}
+      {/* -------------------------------------------------- Particulars */}
       <DialogLabel>PARTICULARITÉS</DialogLabel>
       <View style={styles.tagRow}>
         {tags.map((tag) => {
@@ -697,10 +697,10 @@ export default function SessionDetailScreen() {
         </Pressable>
       </View>
 
-      {/* --------- Infos du départ : exactement les mêmes sections que la
-          modale de lancement (SoloPicker), modifiables a posteriori.
-          Une ligne de localisation PAR participant (les vieilles sessions
-          sans valeur par personne retombent sur l'ancien champ unique). */}
+      {/* --------- Departure info: exactly the same sections as the
+          start modal (SoloPicker), editable after the fact.
+          One location row PER participant (old sessions
+          without a per-person value fall back to the old single field). */}
       <DepartureStateRow value={session.departure_state} onPick={pickDepartureState} />
       <ParticipantsRow
         title="QUI PARTICIPAIT ?"
@@ -736,7 +736,7 @@ export default function SessionDetailScreen() {
         <Text style={[styles.saveButtonText, { color: colors.accentText }]}>ENREGISTRER</Text>
       </Pressable>
 
-      {/* -------------------------- Débrief par l'expert IA (onglet 🧠) */}
+      {/* -------------------------- Debrief by the AI expert (🧠 tab) */}
       <Pressable
         onPress={() =>
           router.push({
@@ -753,10 +753,10 @@ export default function SessionDetailScreen() {
         </Text>
       </Pressable>
 
-      {/* ------------------------------- Autres bruits (tout en bas) -----
-          Tout ce que la caméra a entendu sans que l'agent y voie une
-          vocalise : les couinements très faibles passent sous le seuil.
-          Un tap sur COUINEMENT les remonte dans la chronologie. */}
+      {/* ------------------------------- Other noises (at the very bottom) -----
+          Everything the camera heard without the agent seeing a
+          vocalization in it: very quiet whines fall below the threshold.
+          A tap on COUINEMENT moves them up into the timeline. */}
       <DialogLabel>AUTRES BRUITS</DialogLabel>
       <Text style={[styles.noiseHelp, { color: colors.textSecondary }]}>
         Bruits entendus pendant la session sans être retenus comme vocalises. Écoutez le clip : si
@@ -791,7 +791,7 @@ export default function SessionDetailScreen() {
         </View>
       ))}
 
-      {/* --------------------------- Modale « ajouter un épisode » ------- */}
+      {/* --------------------------- "Add an episode" modal ------- */}
       <PixelDialog
         visible={episodeOpen}
         onRequestClose={() => setEpisodeOpen(false)}
@@ -832,7 +832,7 @@ export default function SessionDetailScreen() {
             />
           </View>
         </View>
-        {/* Une observation (assis/couché) est ponctuelle : pas de durée. */}
+        {/* An observation (sit/down) is a one-off: no duration. */}
         {episodeKind !== 'sit' && episodeKind !== 'down' ? (
           <>
             <DialogLabel>DURÉE</DialogLabel>
@@ -858,7 +858,7 @@ export default function SessionDetailScreen() {
         />
       </PixelDialog>
 
-      {/* ------------------------ Modale « nouvelle particularité » ------ */}
+      {/* ------------------------ "New particular" modal ------ */}
       <PixelDialog
         visible={tagOpen}
         onRequestClose={() => setTagOpen(false)}
@@ -892,7 +892,7 @@ export default function SessionDetailScreen() {
   );
 }
 
-/** Petite carte de stat pixel (valeur + libellé). */
+/** Small pixel stat card (value + label). */
 function StatBox({
   label,
   value,

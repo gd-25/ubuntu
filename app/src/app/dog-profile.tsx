@@ -11,9 +11,9 @@ import type { AssistantProfile } from '@/lib/types';
 import { useDog } from '@/lib/use-dog';
 
 /**
- * La fiche du chien : le document de référence que l'expert garde toujours
- * en contexte. Il la maintient lui-même au fil des conversations
- * (tool update_profile) mais elle reste éditable à la main ici.
+ * The dog's profile: the reference document the expert always keeps
+ * in context. It maintains it itself over the conversations
+ * (update_profile tool) but it stays editable by hand here.
  */
 export default function DogProfileScreen() {
   const colors = useTheme();

@@ -1,17 +1,17 @@
 import { Platform } from 'react-native';
 
 /**
- * Synchronisation du widget iOS (écran verrouillé) : l'état de session est
- * écrit dans l'app group partagé, le widget le lit dans sa timeline.
- * Le module natif n'existe que dans les builds (pas dans Expo Go) — tout
- * est donc best-effort derrière des try/catch.
+ * iOS widget sync (lock screen): the session state is
+ * written into the shared app group, the widget reads it in its timeline.
+ * The native module only exists in builds (not in Expo Go), so everything
+ * is best-effort behind try/catch.
  */
 const APP_GROUP = 'group.com.gregdeshusses.ubuntu';
 
 interface WidgetState {
-  /** Début de la session SOLO en cours (null si aucune). */
+  /** Start of the running SOLO session (null if none). */
   sessionStartedAt: string | null;
-  /** Minutes de solitude cumulées aujourd'hui et objectif du jour. */
+  /** Alone minutes accumulated today and today's goal. */
   soloMinutes: number;
   soloGoal: number;
 }
@@ -25,14 +25,14 @@ if (Platform.OS === 'ios') {
     storage = new ExtensionStorage(APP_GROUP);
     reload = () => ExtensionStorage.reloadWidget();
   } catch {
-    // Expo Go : pas de module natif, le widget n'existe pas de toute façon.
+    // Expo Go: no native module, the widget does not exist anyway.
   }
 }
 
 /**
- * Config des App Intents du widget (boutons BALADE/SOLO et statut) : le
- * widget appelle l'edge function widget-actions directement — il lui faut
- * le dog_id, l'URL et le secret. À pousser dès que le chien est connu.
+ * Config for the widget's App Intents (BALADE/SOLO buttons and status): the
+ * widget calls the widget-actions edge function directly; it needs
+ * the dog_id, the URL and the secret. Push it as soon as the dog is known.
  */
 export function syncWidgetConfig(dogId: string): void {
   if (!storage) return;
@@ -45,11 +45,11 @@ export function syncWidgetConfig(dogId: string): void {
     storage.set('widget.secret', secret);
     reload?.();
   } catch (error) {
-    console.warn('Config du widget impossible :', error);
+    console.warn('Could not configure the widget:', error);
   }
 }
 
-/** Pousse l'état courant vers le widget et le recharge. */
+/** Pushes the current state to the widget and reloads it. */
 export function syncWidget(state: WidgetState): void {
   if (!storage) return;
   try {
@@ -61,6 +61,6 @@ export function syncWidget(state: WidgetState): void {
     storage.set('soloGoal', Math.round(state.soloGoal));
     reload?.();
   } catch (error) {
-    console.warn('Sync du widget impossible :', error);
+    console.warn('Could not sync the widget:', error);
   }
 }

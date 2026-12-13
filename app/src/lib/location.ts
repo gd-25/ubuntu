@@ -1,18 +1,18 @@
 /**
- * Localisation des humains (Greg et Fiona) : une zone autour de
- * l'appartement, surveillée par le système (geofencing iOS).
+ * Location of the humans (Greg and Fiona): a zone around
+ * the apartment, monitored by the system (iOS geofencing).
  *
- * Deux usages :
- *  1. déplacer l'avatar de la personne sur le plan — dans l'appartement
- *     (salon) quand elle est chez elle, sur le sentier (dehors) sinon ;
- *  2. proposer une session SOLO : si je suis à l'appartement, que
- *     l'objectif de solitude du jour n'est pas atteint et qu'il est entre
- *     10 h 30 et 22 h 30, une notification locale suggère de laisser
- *     Boubou seul (une seule par jour).
+ * Two uses:
+ *  1. move the person's avatar on the map: in the apartment
+ *     (living room) when they are home, on the path (outside) otherwise;
+ *  2. suggest a SOLO session: if I am at the apartment, today's
+ *     alone goal is not reached and it is between
+ *     10:30 and 22:30, a local notification suggests leaving
+ *     Boubou alone (only one per day).
  *
- * La règle « Fiona est là et pas Greg → Fiona est notifiée ; les deux là →
- * les deux notifiés » se ramène à « celui qui est à l'appartement reçoit la
- * notification » : tout se décide donc sur l'appareil, sans serveur.
+ * The rule "Fiona is there and not Greg → Fiona is notified; both there →
+ * both notified" comes down to "whoever is at the apartment gets the
+ * notification": everything is decided on the device, without a server.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -25,35 +25,35 @@ import { DEFAULT_GOALS, fetchGoals } from '@/lib/goals';
 import { supabase } from '@/lib/supabase';
 import type { Participant } from '@/lib/types';
 
-/** Adresse de l'appartement (géocodée au premier réglage). */
+/** Apartment address (geocoded on first setup). */
 export const HOME_ADDRESS = '4T passage de Melun, 75019 Paris';
 
-/** Repli si le géocodage échoue (centre du passage de Melun). */
+/** Fallback if geocoding fails (center of passage de Melun). */
 const HOME_FALLBACK = { latitude: 48.8838936, longitude: 2.3764163 };
 
-/** Rayon de la zone « à la maison ». Assez large pour couvrir l'immeuble
- *  et la précision GPS en ville, assez serré pour ne pas déborder. */
+/** Radius of the "at home" zone. Wide enough to cover the building
+ *  and city GPS accuracy, tight enough not to spill over. */
 const HOME_RADIUS_METERS = 140;
 
 const GEOFENCE_TASK = 'ubuntu-home-geofence';
 const STORAGE_KEY = 'ubuntu.location.v1';
 
-/** Fenêtre pendant laquelle on ose proposer une session (heure de Paris). */
+/** Window during which suggesting a session is OK (Paris time). */
 const NUDGE_START_MINUTES = 10 * 60 + 30;
 const NUDGE_END_MINUTES = 22 * 60 + 30;
 
-/** Ce que le suivi a besoin de savoir, y compris réveillé en tâche de fond
- *  (aucun contexte React n'est disponible là-bas). */
+/** What tracking needs to know, including when woken in the background
+ *  (no React context is available there). */
 interface LocationState {
   enabled: boolean;
   dogId: string | null;
   person: Participant | null;
   home: { latitude: number; longitude: number } | null;
-  /** Dernière position connue vis-à-vis de l'appartement. */
+  /** Last known position relative to the apartment. */
   atHome: boolean | null;
-  /** Jour (AAAA-MM-JJ) de la dernière notification programmée. */
+  /** Day (YYYY-MM-DD) of the last scheduled notification. */
   lastNudgeDay: string | null;
-  /** Identifiant de la notification en attente (pour l'annuler). */
+  /** Id of the pending notification (to cancel it). */
   pendingNudgeId: string | null;
 }
 
@@ -83,7 +83,7 @@ async function writeState(patch: Partial<LocationState>): Promise<LocationState>
   return next;
 }
 
-/** Minutes écoulées depuis minuit, heure de Paris. */
+/** Minutes elapsed since midnight, Paris time. */
 function parisMinutesOfDay(date: Date): number {
   const parts = new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'Europe/Paris',
@@ -95,7 +95,7 @@ function parisMinutesOfDay(date: Date): number {
   return get('hour') * 60 + get('minute');
 }
 
-/** Minutes de solitude déjà cumulées aujourd'hui (sessions comprises). */
+/** Alone minutes already accumulated today (sessions included). */
 async function todaySoloMinutes(dogId: string): Promise<number> {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
@@ -116,20 +116,20 @@ async function todaySoloMinutes(dogId: string): Promise<number> {
   return Math.round(seconds / 60);
 }
 
-/** Annule la suggestion en attente (objectif atteint, ou on est parti). */
+/** Cancels the pending suggestion (goal reached, or we left). */
 async function cancelNudge(state: LocationState) {
   if (!state.pendingNudgeId) return;
   try {
     await Notifications.cancelScheduledNotificationAsync(state.pendingNudgeId);
   } catch {
-    // Déjà délivrée ou inconnue : rien à faire.
+    // Already delivered or unknown: nothing to do.
   }
   await writeState({ pendingNudgeId: null });
 }
 
 /**
- * (Re)décide s'il faut proposer une session SOLO aujourd'hui. Appelée à
- * chaque entrée/sortie de zone et à chaque rafraîchissement de l'accueil.
+ * (Re)decides whether to suggest a SOLO session today. Called on
+ * every zone entry/exit and every home refresh.
  */
 export async function refreshSoloNudge(context?: {
   soloMinutes: number;
@@ -138,7 +138,7 @@ export async function refreshSoloNudge(context?: {
   const state = await readState();
   if (!state.enabled || !state.dogId) return;
 
-  // Pas à la maison : rien à proposer (et on annule ce qui traîne).
+  // Not at home: nothing to suggest (and cancel anything pending).
   if (state.atHome !== true) {
     await cancelNudge(state);
     return;
@@ -155,13 +155,13 @@ export async function refreshSoloNudge(context?: {
       soloMinutes = minutes;
       goalMinutes = goals.soloMinutes;
     } catch {
-      // Réseau indisponible (réveil en arrière-plan) : on retentera.
+      // Network unavailable (background wake-up): will retry.
       return;
     }
   }
   goalMinutes = goalMinutes || DEFAULT_GOALS.soloMinutes;
 
-  // Objectif atteint : on n'embête personne.
+  // Goal reached: do not bother anyone.
   if (soloMinutes >= goalMinutes) {
     await cancelNudge(state);
     return;
@@ -174,9 +174,9 @@ export async function refreshSoloNudge(context?: {
   const minutes = parisMinutesOfDay(new Date());
   if (minutes > NUDGE_END_MINUTES) return;
 
-  // Avant l'ouverture de la fenêtre : on programme pour 10 h 30 ; dedans :
-  // dans dix minutes (le temps de rentrer et de poser ses affaires — et
-  // si une session démarre entre-temps, la suggestion s'annule).
+  // Before the window opens: schedule for 10:30; inside it:
+  // in ten minutes (time to get in and put things down; and
+  // if a session starts meanwhile, the suggestion is cancelled).
   const date = new Date();
   if (minutes < NUDGE_START_MINUTES) date.setTime(date.getTime() + (NUDGE_START_MINUTES - minutes) * 60_000);
   else date.setTime(date.getTime() + 10 * 60_000);
@@ -192,7 +192,7 @@ export async function refreshSoloNudge(context?: {
   await writeState({ pendingNudgeId: id, lastNudgeDay: today });
 }
 
-/** Déplace l'avatar de la personne : salon si elle est là, sentier sinon. */
+/** Moves the person's avatar: living room if they are home, path otherwise. */
 async function syncAvatar(state: LocationState, atHome: boolean) {
   if (!state.dogId || !state.person) return;
   const { error } = await supabase.from('avatar_positions').upsert(
@@ -204,10 +204,10 @@ async function syncAvatar(state: LocationState, atHome: boolean) {
     },
     { onConflict: 'dog_id,person' }
   );
-  if (error) console.warn('Position (localisation) non enregistrée :', error.message);
+  if (error) console.warn('Location not saved:', error.message);
 }
 
-/** Entrée ou sortie de la zone : avatar + suggestion de session. */
+/** Zone entry or exit: avatar + session suggestion. */
 async function handlePresence(atHome: boolean) {
   const state = await writeState({ atHome });
   if (!state.enabled) return;
@@ -215,8 +215,8 @@ async function handlePresence(atHome: boolean) {
   await refreshSoloNudge();
 }
 
-// La tâche doit être définie au chargement du module, hors de tout
-// composant : le système relance l'app en arrière-plan pour la déclencher.
+// The task must be defined when the module loads, outside any
+// component: the system relaunches the app in the background to run it.
 TaskManager.defineTask(GEOFENCE_TASK, async ({ data, error }) => {
   if (error) return;
   const { eventType } = (data ?? {}) as { eventType?: Location.GeofencingEventType };
@@ -224,22 +224,22 @@ TaskManager.defineTask(GEOFENCE_TASK, async ({ data, error }) => {
   await handlePresence(eventType === Location.GeofencingEventType.Enter);
 });
 
-/** Coordonnées de l'appartement (géocodage, avec repli codé en dur). */
+/** Apartment coordinates (geocoding, with a hard-coded fallback). */
 async function resolveHome(): Promise<{ latitude: number; longitude: number }> {
   try {
     const results = await Location.geocodeAsync(HOME_ADDRESS);
     const first = results[0];
     if (first) return { latitude: first.latitude, longitude: first.longitude };
   } catch {
-    // Géocodeur indisponible : le repli fait l'affaire.
+    // Geocoder unavailable: the fallback will do.
   }
   return HOME_FALLBACK;
 }
 
 /**
- * Active le suivi : permissions, géocodage de l'appartement, démarrage de
- * la surveillance de zone et première mesure. Renvoie un message d'erreur
- * en français, ou null si tout s'est bien passé.
+ * Turns tracking on: permissions, apartment geocoding, starting the
+ * zone monitoring and the first measurement. Returns an error message
+ * in French, or null if everything went well.
  */
 export async function enableHomeTracking(
   dogId: string,
@@ -282,7 +282,7 @@ export async function enableHomeTracking(
   return null;
 }
 
-/** Coupe le suivi (et la suggestion en attente). */
+/** Turns tracking off (and the pending suggestion). */
 export async function disableHomeTracking(): Promise<void> {
   const state = await readState();
   await cancelNudge(state);
@@ -291,12 +291,12 @@ export async function disableHomeTracking(): Promise<void> {
       await Location.stopGeofencingAsync(GEOFENCE_TASK);
     }
   } catch {
-    // Déjà arrêtée.
+    // Already stopped.
   }
   await writeState({ enabled: false, atHome: null });
 }
 
-/** Distance approximative en mètres entre deux points (équirectangulaire). */
+/** Approximate distance in meters between two points (equirectangular). */
 function distanceMeters(
   a: { latitude: number; longitude: number },
   b: { latitude: number; longitude: number }
@@ -308,9 +308,9 @@ function distanceMeters(
 }
 
 /**
- * Mesure immédiate : le geofencing ne prévient qu'aux FRANCHISSEMENTS, il
- * faut donc se resynchroniser au lancement de l'app (et au retour au
- * premier plan).
+ * Immediate measurement: geofencing only reports CROSSINGS, so we
+ * need to resync when the app launches (and when it returns to the
+ * foreground).
  */
 export async function checkPositionNow(): Promise<boolean | null> {
   const state = await readState();
@@ -331,7 +331,7 @@ export async function checkPositionNow(): Promise<boolean | null> {
   }
 }
 
-/** Garde la configuration à jour quand le chien/la personne sont connus. */
+/** Keeps the config up to date once the dog/person are known. */
 export async function syncTrackingContext(dogId: string, person: Participant): Promise<void> {
   const state = await readState();
   if (!state.enabled) return;

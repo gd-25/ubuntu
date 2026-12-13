@@ -1,8 +1,8 @@
 /**
- * Client de l'assistant IA : streaming SSE de assistant-chat (via expo/fetch,
- * qui supporte les corps de réponse streamés), dictée (assistant-transcribe)
- * et validation des propositions d'entrées (insert dans activities par
- * l'utilisateur — l'assistant ne fait que proposer).
+ * AI assistant client: SSE streaming of assistant-chat (via expo/fetch,
+ * which supports streamed response bodies), dictation (assistant-transcribe)
+ * and validation of proposed entries (insert into activities by
+ * the user; the assistant only proposes).
  */
 
 import { fetch as expoFetch } from 'expo/fetch';
@@ -55,8 +55,8 @@ export interface ChatCallbacks {
 }
 
 /**
- * Envoie un message à l'assistant et consomme le flux SSE. Résout quand le
- * flux est terminé (après onDone ou onError).
+ * Sends a message to the assistant and consumes the SSE stream. Resolves when the
+ * stream is over (after onDone or onError).
  */
 export async function streamChat(
   params: {
@@ -127,7 +127,7 @@ export async function streamChat(
   }
 }
 
-/** Transcrit un enregistrement local (m4a d'expo-audio) via Voxtral. */
+/** Transcribes a local recording (expo-audio m4a) via Voxtral. */
 export async function transcribeRecording(uri: string): Promise<string> {
   const audioBase64 = await FileSystem.readAsStringAsync(uri, {
     encoding: FileSystem.EncodingType.Base64,
@@ -143,7 +143,7 @@ export async function transcribeRecording(uri: string): Promise<string> {
   return (json.text ?? '').trim();
 }
 
-/** Lance l'indexation d'une ressource par URL dans la bibliothèque. */
+/** Starts indexing a resource by URL into the library. */
 export async function ingestUrl(dogId: string, url: string, title: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke('assistant-ingest-doc', {
     body: { dog_id: dogId, url, title },
@@ -152,7 +152,7 @@ export async function ingestUrl(dogId: string, url: string, title: string): Prom
   if (data?.error) throw new Error(data.error);
 }
 
-/** Relance l'indexation d'un document existant (statut pending/error). */
+/** Restarts indexing of an existing document (pending/error status). */
 export async function reingestDocument(documentId: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke('assistant-ingest-doc', {
     body: { document_id: documentId },
@@ -162,11 +162,11 @@ export async function reingestDocument(documentId: string): Promise<void> {
 }
 
 /**
- * VALIDER : exécute les opérations proposées (insertions dans activities,
- * modifications/suppressions d'événements, clôture anticipée de session)
- * avec la session de l'utilisateur — la RLS reste le garde-fou — puis
- * marque le message. Les entrées sans `op` datent d'avant les modifications
- * et sont des insertions.
+ * VALIDER: runs the proposed operations (inserts into activities,
+ * event edits/deletions, early session close)
+ * with the user's session (RLS stays the safeguard), then
+ * marks the message. Entries without `op` predate edits
+ * and are inserts.
  */
 export async function confirmProposals(message: AssistantMessage): Promise<void> {
   for (const proposal of message.proposals ?? []) {

@@ -6,7 +6,7 @@ import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-/** Grand titre d'écran en haut à gauche (remplace les headers de navigation). */
+/** Large screen title at the top left (replaces the navigation headers). */
 export function ScreenTitle({
   title,
   subtitle,
