@@ -1,4 +1,4 @@
-"""Tests de la sélection de segments pour les clips vidéo."""
+"""Tests for the segment selection of video clips."""
 
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from clips import pick_segments  # noqa: E402
 
-SEG = 4.0  # durée d'un segment
+SEG = 4.0  # length of a segment
 
 
 def seg(name: str, end_time: float) -> tuple[Path, float]:
@@ -16,14 +16,14 @@ def seg(name: str, end_time: float) -> tuple[Path, float]:
 
 def test_picks_segments_overlapping_range():
     segments = [seg("a", 100.0), seg("b", 104.0), seg("c", 108.0), seg("d", 112.0)]
-    # Clip couvrant 101 → 106 : il faut b (96-104… enfin 100-104) et c (104-108).
+    # Clip covering 101 → 106: needs b (100-104) and c (104-108).
     picked = pick_segments(segments, 101.0, 106.0, SEG)
     assert picked == [Path("b"), Path("c")]
 
 
 def test_includes_preroll_segment():
     segments = [seg("a", 100.0), seg("b", 104.0), seg("c", 108.0)]
-    # Le clip commence à 99.5 : le segment a (96-100) couvre le préroll.
+    # The clip starts at 99.5: segment a (96-100) covers the preroll.
     picked = pick_segments(segments, 99.5, 105.0, SEG)
     assert picked == [Path("a"), Path("b"), Path("c")]
 
@@ -44,7 +44,7 @@ def test_empty_when_no_segments():
     assert pick_segments([], 0.0, 10.0, SEG) == []
 
 
-# ------------------------------------------------- gating vidéo par session
+# ------------------------------------------------- video gating by session
 
 import queue  # noqa: E402
 
@@ -52,7 +52,7 @@ from clips import ClipRecorder  # noqa: E402
 
 
 def _recorder(should_record):
-    """ClipRecorder sans ffmpeg ni réseau : on exerce le vrai worker (_run)."""
+    """ClipRecorder without ffmpeg or network: exercises the real worker (_run)."""
     rec = ClipRecorder.__new__(ClipRecorder)
     rec.should_record = should_record
     rec.made = []
@@ -64,7 +64,7 @@ def _recorder(should_record):
 
 def _run_one(rec, episode_id):
     rec._queue.put((episode_id, 0.0, 1.0))
-    rec._queue.put(None)  # termine le worker
+    rec._queue.put(None)  # stops the worker
     rec._run()
 
 

@@ -1,18 +1,18 @@
-"""Capture des « autres bruits » d'une session de solitude.
+"""Capture of the "other noises" of an alone session.
 
-Le détecteur YAMNet rate les couinements très faibles. En attendant de le
-recalibrer, l'agent enregistre TOUS les bruits entendus pendant une session
-(voir NoiseTracker dans detector.py) : un clip vidéo par bruit dans le
-bucket `clips`, sous-dossier `{dog_id}/noises/`, et une ligne
-`ambient_noises`. Dans l'app, le détail de session affiche ces bruits tout
-en bas ; un bouton « couinement » promeut la ligne en vraie vocalise et met
-son clip à l'abri de la purge.
+The YAMNet detector misses very faint whines. Until it is recalibrated,
+the agent records EVERY noise heard during a session (see NoiseTracker
+in detector.py): one video clip per noise in the `clips` bucket,
+`{dog_id}/noises/` subfolder, and an `ambient_noises` row. In the app,
+the session detail lists these noises at the very bottom; a "whine"
+button promotes the row to a real vocalization and keeps its clip safe
+from the purge.
 
-Le bucket `clips` est réutilisé (plutôt qu'un bucket séparé) pour deux
-raisons : ses policies RLS membres existent déjà, et un bruit promu garde
-son clip lisible par le lecteur de l'app sans le déplacer. La « durée de
-vie » demandée est assurée par `purge_old_noises` : 30 jours pour les
-clips et les lignes non promus.
+The `clips` bucket is reused (rather than a separate bucket) for two
+reasons: its member RLS policies already exist, and a promoted noise keeps
+its clip playable by the app's player without moving it. The requested
+"lifetime" is enforced by `purge_old_noises`: 30 days for clips and rows
+that were not promoted.
 """
 
 from __future__ import annotations
@@ -39,11 +39,11 @@ PURGE_BATCH = 200
 
 
 class NoiseRecorder:
-    """Clip + ligne `ambient_noises` pour chaque bruit non détecté.
+    """Clip + `ambient_noises` row for each undetected noise.
 
-    Tourne dans son propre thread : il partage le tampon de segments du
-    ClipRecorder (même dossier, même ffmpeg) mais n'y touche jamais en
-    écriture — le nettoyage reste la responsabilité du ClipRecorder.
+    Runs in its own thread: it shares the ClipRecorder's segment buffer
+    (same folder, same ffmpeg) but never writes to it; cleanup stays the
+    ClipRecorder's job.
     """
 
     def __init__(
@@ -52,7 +52,7 @@ class NoiseRecorder:
         supabase_url: str,
         service_key: str,
         dog_id: str,
-        should_record,  # callable() -> bool : une session est-elle ouverte ?
+        should_record,  # callable() -> bool: is a session open?
         preroll: float = 2.0,
         postroll: float = 2.0,
     ):
@@ -77,7 +77,7 @@ class NoiseRecorder:
         self._worker.join(timeout=10)
 
     def request(self, noise: Noise) -> None:
-        """Enregistre un bruit (non bloquant — la session est vérifiée après)."""
+        """Record a noise (non-blocking; the session is checked afterwards)."""
         self._queue.put(noise)
 
     # ---------------------------------------------------------------- worker
@@ -91,13 +91,13 @@ class NoiseRecorder:
             if noise is None:
                 return
             try:
-                # Hors session (nuit, absence non loggée) : on ne garde rien —
-                # la capture ne sert qu'à réviser les sessions de solitude.
+                # Outside a session (night, absence not logged): keep nothing;
+                # the capture is only for reviewing alone sessions.
                 if not self.should_record():
                     continue
                 self._capture(noise)
             except Exception:
-                log.exception("bruit %s : échec", noise.noise_id[:8])
+                log.exception("noise %s: failed", noise.noise_id[:8])
 
     def _capture(self, noise: Noise) -> None:
         clip_start = noise.started_at - self.preroll
@@ -105,7 +105,7 @@ class NoiseRecorder:
         wait_for_final_segment(self._segments, clip_end)
         paths = pick_segments(self._segments(), clip_start, clip_end)
         if not paths:
-            log.warning("bruit %s : aucun segment disponible", noise.noise_id[:8])
+            log.warning("noise %s: no segment available", noise.noise_id[:8])
             return
 
         clip_path = f"{self.dog_id}/noises/{noise.noise_id}.mp4"
@@ -117,7 +117,7 @@ class NoiseRecorder:
                 return
         self._insert_row(noise, clip_path)
         log.info(
-            "🔈 autre bruit %s  %.1fs  rms=%.4f  top=%s",
+            "🔈 other noise %s  %.1fs  rms=%.4f  top=%s",
             noise.noise_id[:8],
             noise.duration,
             noise.peak_rms,
@@ -140,12 +140,12 @@ class NoiseRecorder:
             resp.raise_for_status()
             return True
         except requests.RequestException as exc:
-            log.warning("bruit %s : upload échoué (%s)", clip_path, exc)
+            log.warning("noise %s: upload failed (%s)", clip_path, exc)
             return False
 
     def _insert_row(self, noise: Noise, clip_path: str) -> None:
-        """La ligne n'est écrite qu'APRÈS l'upload : jamais de bruit sans clip
-        (l'inverse — un clip orphelin — est rattrapé par la purge)."""
+        """The row is written only AFTER the upload: never a noise without a clip
+        (the opposite, an orphan clip, is caught by the purge)."""
         payload = {
             "id": noise.noise_id,
             "dog_id": self.dog_id,
@@ -170,7 +170,7 @@ class NoiseRecorder:
             )
             resp.raise_for_status()
         except requests.RequestException as exc:
-            log.warning("bruit %s : insert échoué (%s)", noise.noise_id[:8], exc)
+            log.warning("noise %s: insert failed (%s)", noise.noise_id[:8], exc)
 
 
 def _utc_iso(ts: float) -> str:
@@ -183,11 +183,11 @@ def purge_old_noises(
     dog_id: str,
     retention_days: int = RETENTION_DAYS,
 ) -> int:
-    """Supprime clips et lignes des bruits NON promus de plus de N jours.
+    """Delete the clips and rows of NON-promoted noises older than N days.
 
-    C'est la « durée de vie » du stockage temporaire : un bruit promu en
-    couinement garde son clip indéfiniment (jeu de données de recalibration).
-    Renvoie le nombre de bruits purgés.
+    This is the "lifetime" of the temporary storage: a noise promoted to
+    whine keeps its clip forever (recalibration dataset).
+    Returns the number of purged noises.
     """
     base = supabase_url.rstrip("/")
     headers = {
@@ -212,7 +212,7 @@ def purge_old_noises(
         resp.raise_for_status()
         rows = resp.json()
     except (requests.RequestException, ValueError) as exc:
-        log.warning("purge des bruits : lecture impossible (%s)", exc)
+        log.warning("noise purge: read failed (%s)", exc)
         return 0
     if not rows:
         return 0
@@ -228,8 +228,8 @@ def purge_old_noises(
             )
             resp.raise_for_status()
         except requests.RequestException as exc:
-            # On garde les lignes : la purge repassera demain.
-            log.warning("purge des bruits : suppression des clips impossible (%s)", exc)
+            # Keep the rows: the purge will run again tomorrow.
+            log.warning("noise purge: clip deletion failed (%s)", exc)
             return 0
 
     ids = ",".join(row["id"] for row in rows)
@@ -242,7 +242,7 @@ def purge_old_noises(
         )
         resp.raise_for_status()
     except requests.RequestException as exc:
-        log.warning("purge des bruits : suppression des lignes impossible (%s)", exc)
+        log.warning("noise purge: row deletion failed (%s)", exc)
         return 0
-    log.info("🧹 %d bruit(s) de plus de %d jours purgé(s)", len(rows), retention_days)
+    log.info("🧹 %d noise(s) older than %d days purged", len(rows), retention_days)
     return len(rows)

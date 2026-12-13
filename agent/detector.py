@@ -1,18 +1,18 @@
-"""Détection des vocalises du chien à partir de fenêtres audio.
+"""Dog vocalization detection from audio windows.
 
-Deux responsabilités :
-- YamnetClassifier : classe une fenêtre audio (16 kHz mono float32) avec YAMNet
-  et renvoie la confiance "chien", les scores par famille (bark/howl/whine),
-  la preuve spécifiquement chien et le score des classes « imitateurs »
-  (oiseau/grincement — le moteur de rotation de la caméra).
-- EpisodeTracker : machine à états avec hystérésis qui transforme la suite de
-  fenêtres classées en épisodes LIVE : un événement `open` dès l'entrée en
-  vocalise (~2-3 s), des `update` réguliers tant que ça dure, un `close` à la
-  sortie, un `discard` si l'épisode était trop court. Une reprise < merge_gap
-  rouvre le même épisode (même id → même ligne en base).
+Two responsibilities:
+- YamnetClassifier: classifies an audio window (16 kHz mono float32) with
+  YAMNet and returns the "dog" confidence, the per-family scores
+  (bark/howl/whine), the dog-specific evidence and the score of the
+  "impostor" classes (bird/squeak: the camera's rotation motor).
+- EpisodeTracker: hysteresis state machine turning the stream of classified
+  windows into LIVE episodes: an `open` event as soon as vocalizing starts
+  (~2-3 s), regular `update`s while it lasts, a `close` when it ends, and a
+  `discard` if the episode was too short. A restart < merge_gap reopens the
+  same episode (same id → same database row).
 
-EpisodeTracker est du pur Python sans dépendance ML : c'est lui qui est couvert
-par les tests unitaires (tests/test_detector.py).
+EpisodeTracker is pure Python with no ML dependency: it is the part covered
+by the unit tests (tests/test_detector.py).
 """
 
 from __future__ import annotations
@@ -25,34 +25,34 @@ from dataclasses import dataclass, field
 
 log = logging.getLogger("ubuntu.detector")
 
-# Durée d'une fenêtre YAMNet (~15600 échantillons à 16 kHz).
+# Length of a YAMNet window (~15600 samples at 16 kHz).
 WINDOW_DURATION = 0.975
-# Décalage entre deux fenêtres consécutives.
+# Offset between two consecutive windows.
 HOP_DURATION = 0.5
 
-# Classes AudioSet cibles, regroupées en familles.
+# Target AudioSet classes, grouped into families.
 FAMILY_CLASSES = {
     "bark": ("Bark", "Bow-wow", "Yip"),
     "howl": ("Howl",),
     "whine": ("Whimper (dog)", "Growling"),
 }
-# Classes comptant pour la détection (positif/négatif) sans voter pour une
-# famille. Les classes génériques "Animal"/"Domestic animals, pets" sont là
-# parce que les vocalises dégradées (micro 8 kHz, distance) font hésiter
-# YAMNet entre chiot/chat/oiseau — mais "chien seul à la maison" implique que
-# tout son animal est le chien.
+# Classes that count for detection (positive/negative) without voting for a
+# family. The generic "Animal"/"Domestic animals, pets" classes are here
+# because degraded vocalizations (8 kHz microphone, distance) make YAMNet
+# hesitate between puppy/cat/bird, but "dog home alone" means every animal
+# sound is the dog.
 EXTRA_TARGET_CLASSES = ("Dog", "Animal", "Domestic animals, pets")
 
-# Classes portant une vraie preuve « chien » (pas les génériques Animal/…).
+# Classes carrying real "dog" evidence (not the generic Animal/… ones).
 DOG_EVIDENCE_CLASSES = (
     "Bark", "Bow-wow", "Yip", "Howl", "Whimper (dog)", "Growling", "Dog",
 )
-# Le moteur de rotation de la caméra grince comme un oiseau : YAMNet le classe
-# Bird/Chirp/Squeak avec un score très élevé, et la classe générique "Animal"
-# suit — d'où des faux positifs. Une fenêtre est mise au veto quand ces
-# classes dominent nettement toute preuve chien (calibré sur les clips
-# écartés dans l'app + vérité terrain par mouvement vidéo, 2026-08-14 :
-# 11/15 clips rotation supprimés, 0 vrai épisode perdu).
+# The camera's rotation motor squeaks like a bird: YAMNet classifies it as
+# Bird/Chirp/Squeak with a very high score, and the generic "Animal" class
+# follows, hence false positives. A window is vetoed when these classes
+# clearly dominate any dog evidence (calibrated on the clips dismissed in the
+# app + ground truth from video motion, 2026-08-14: 11/15 rotation clips
+# removed, 0 real episode lost).
 VETO_CLASSES = (
     "Bird",
     "Bird vocalization, bird call, bird song",
@@ -63,29 +63,29 @@ VETO_CLASSES = (
 VETO_RATIO = 2.0
 VETO_FLOOR = 0.5
 
-# Seuil « il s'est passé quelque chose » pour la capture des AUTRES BRUITS
-# (tout ce que YAMNet n'a pas retenu comme vocalise). Volontairement bas :
-# les couinements faibles qu'on rate aujourd'hui sont à peine au-dessus du
-# bruit de fond de l'appartement. Calibré en live le 2026-08-16 : à 0.0015
-# le fond de pièce (~0.0016) déclenchait tout seul.
+# "Something happened" threshold for capturing OTHER NOISES (everything
+# YAMNet did not keep as a vocalization). Deliberately low: the faint whines
+# we miss today are barely above the apartment's background noise.
+# Calibrated live on 2026-08-16: at 0.0015 the room's background (~0.0016)
+# triggered on its own.
 NOISE_RMS = 0.002
 
 
 @dataclass
 class WindowResult:
-    """Résultat de classification d'une fenêtre audio."""
+    """Classification result for one audio window."""
 
-    timestamp: float  # début de la fenêtre, epoch UTC (secondes)
-    confidence: float  # score max sur l'ensemble des classes cibles
-    family_scores: dict[str, float]  # score max par famille
-    dog_score: float = 0.0  # score max des classes spécifiquement chien
-    veto_score: float = 0.0  # score max des classes oiseau/grincement
-    rms: float = 0.0  # volume RMS de la fenêtre [0..1]
-    top_label: str = ""  # meilleure classe YAMNet, toutes classes confondues
+    timestamp: float  # window start, UTC epoch (seconds)
+    confidence: float  # max score over all target classes
+    family_scores: dict[str, float]  # max score per family
+    dog_score: float = 0.0  # max score of the dog-specific classes
+    veto_score: float = 0.0  # max score of the bird/squeak classes
+    rms: float = 0.0  # window RMS volume [0..1]
+    top_label: str = ""  # best YAMNet class, all classes included
 
     @property
     def vetoed(self) -> bool:
-        """Bruit d'oiseau/grincement dominant toute preuve chien (rotation caméra)."""
+        """Bird/squeak noise dominating any dog evidence (camera rotation)."""
         return self.veto_score > max(VETO_RATIO * self.dog_score, VETO_FLOOR)
 
     def is_positive(self, threshold: float) -> bool:
@@ -94,12 +94,12 @@ class WindowResult:
 
 @dataclass
 class Episode:
-    started_at: float  # epoch UTC
-    ended_at: float  # epoch UTC
+    started_at: float  # UTC epoch
+    ended_at: float  # UTC epoch
     kind: str  # 'bark' | 'howl' | 'whine'
     avg_confidence: float
     peak_confidence: float
-    peak_rms: float = 0.0  # volume max produit pendant l'épisode
+    peak_rms: float = 0.0  # loudest volume during the episode
 
     @property
     def duration(self) -> float:
@@ -108,13 +108,13 @@ class Episode:
 
 @dataclass
 class EpisodeEvent:
-    """Événement live à répercuter en base.
+    """Live event to mirror in the database.
 
-    - open    : l'épisode démarre → INSERT (ended_at provisoire)
-    - update  : il continue → PATCH (extension, éventuellement après fusion)
-    - close   : il est clos → PATCH final (peut être suivi d'un update/close
-                si une reprise < merge_gap le rouvre : même id, même ligne)
-    - discard : trop court → DELETE
+    - open    : the episode starts → INSERT (provisional ended_at)
+    - update  : it goes on → PATCH (extension, possibly after a merge)
+    - close   : it ends → final PATCH (may be followed by an update/close
+                if a restart < merge_gap reopens it: same id, same row)
+    - discard : too short → DELETE
     """
 
     action: str  # 'open' | 'update' | 'close' | 'discard'
@@ -124,7 +124,7 @@ class EpisodeEvent:
 
 @dataclass
 class _PendingEpisode:
-    """Épisode en construction (ou clos mais encore fusionnable)."""
+    """Episode being built (or closed but still mergeable)."""
 
     episode_id: str
     started_at: float
@@ -135,7 +135,7 @@ class _PendingEpisode:
     conf_count: int = 0
     peak: float = 0.0
     peak_rms: float = 0.0
-    last_emit: float = 0.0  # timestamp du dernier événement émis (throttle)
+    last_emit: float = 0.0  # timestamp of the last emitted event (throttle)
 
     def add_window(self, w: WindowResult, window_duration: float) -> None:
         self.ended_at = max(self.ended_at, w.timestamp + window_duration)
@@ -154,13 +154,13 @@ class _PendingEpisode:
 
     def to_episode(self) -> Episode:
         if self.family_votes:
-            # Majorité des votes, départagée par la somme des scores.
+            # Majority of votes, tie broken by the sum of scores.
             kind = max(
                 self.family_votes,
                 key=lambda f: (self.family_votes[f], self.family_score_sums.get(f, 0.0)),
             )
         else:
-            kind = "bark"  # seule la classe générique "Dog" a réagi
+            kind = "bark"  # only the generic "Dog" class reacted
         avg = self.conf_sum / self.conf_count if self.conf_count else 0.0
         return Episode(
             started_at=self.started_at,
@@ -173,16 +173,17 @@ class _PendingEpisode:
 
 
 class EpisodeTracker:
-    """Hystérésis fenêtre par fenêtre → événements d'épisodes live.
+    """Window-by-window hysteresis → live episode events.
 
-    - Passage à l'état "vocalise" si >= `enter_votes` des `enter_window` dernières
-      fenêtres sont positives (défaut : 3 sur 5) → événement `open` immédiat.
-    - Tant que ça dure : `update` au plus toutes les `update_interval` secondes.
-    - Retour à "calme" après >= `exit_negatives` fenêtres négatives consécutives
-      (défaut : 8, soit ~4 s avec un hop de 0,5 s) → événement `close`.
-    - Épisodes de durée < `min_duration` (1 s) : `discard`.
-    - Une reprise < `merge_gap` (5 s) après un `close` ROUVRE le même épisode
-      (même id) : la ligne en base est simplement étendue, jamais dupliquée.
+    - Switches to "vocalizing" when >= `enter_votes` of the last
+      `enter_window` windows are positive (default: 3 out of 5) → immediate
+      `open` event.
+    - While it lasts: an `update` at most every `update_interval` seconds.
+    - Back to "calm" after >= `exit_negatives` consecutive negative windows
+      (default: 8, i.e. ~4 s with a 0.5 s hop) → `close` event.
+    - Episodes shorter than `min_duration` (1 s): `discard`.
+    - A restart < `merge_gap` (5 s) after a `close` REOPENS the same episode
+      (same id): the database row is simply extended, never duplicated.
     """
 
     def __init__(
@@ -208,14 +209,14 @@ class EpisodeTracker:
         self._vocal = False
         self._current: _PendingEpisode | None = None
         self._negatives = 0
-        self._pending: _PendingEpisode | None = None  # clos, encore fusionnable
+        self._pending: _PendingEpisode | None = None  # closed, still mergeable
 
     @property
     def is_vocal(self) -> bool:
         return self._vocal
 
     def push(self, window: WindowResult) -> list[EpisodeEvent]:
-        """Ingère une fenêtre classée ; renvoie les événements à répercuter."""
+        """Ingest a classified window; return the events to mirror."""
         events: list[EpisodeEvent] = []
         positive = window.is_positive(self.threshold)
         self._recent.append((window, positive))
@@ -240,7 +241,7 @@ class EpisodeTracker:
             self._pending is not None
             and first.timestamp - self._pending.ended_at < self.merge_gap
         ):
-            # Reprise rapide : on rouvre l'épisode précédent (même ligne).
+            # Quick restart: reopen the previous episode (same row).
             self._current, self._pending = self._pending, None
             for w, pos in self._recent:
                 if pos:
@@ -293,28 +294,28 @@ class EpisodeTracker:
         assert candidate is not None
 
         if candidate.ended_at - candidate.started_at < self.min_duration:
-            log.debug("épisode < %.1fs écarté", self.min_duration)
+            log.debug("episode < %.1fs discarded", self.min_duration)
             events.append(EpisodeEvent("discard", candidate.episode_id))
             return
 
         events.append(
             EpisodeEvent("close", candidate.episode_id, candidate.to_episode())
         )
-        self._pending = candidate  # encore fusionnable pendant merge_gap
+        self._pending = candidate  # still mergeable during merge_gap
 
     def _expire_pending(self, now: float) -> None:
         if self._pending is None or self._vocal:
             return
         if now - self._pending.ended_at >= self.merge_gap:
-            self._pending = None  # la ligne est déjà à jour en base
+            self._pending = None  # the database row is already up to date
 
     def poll(self, now: float) -> list[EpisodeEvent]:
-        """À appeler périodiquement même sans audio (expire la fenêtre de fusion)."""
+        """Call periodically even without audio (expires the merge window)."""
         self._expire_pending(now)
         return []
 
     def flush(self) -> list[EpisodeEvent]:
-        """Clôt et émet tout (arrêt de l'agent ou perte du flux)."""
+        """Close and emit everything (agent shutdown or stream lost)."""
         events: list[EpisodeEvent] = []
         if self._current is not None:
             self._close_current(events)
@@ -324,7 +325,7 @@ class EpisodeTracker:
 
 @dataclass
 class Noise:
-    """Un bruit entendu pendant une session, détecté ou non comme vocalise."""
+    """A noise heard during a session, detected as a vocalization or not."""
 
     noise_id: str
     started_at: float
@@ -332,8 +333,8 @@ class Noise:
     peak_rms: float = 0.0
     top_label: str = ""
     dog_score: float = 0.0
-    # True si un épisode de vocalise couvrait ce bruit : il est déjà
-    # affiché dans la chronologie, inutile d'en refaire un « autre bruit ».
+    # True if a vocalization episode covered this noise: it is already shown
+    # in the timeline, no need for another "other noise".
     covered: bool = False
 
     @property
@@ -342,23 +343,23 @@ class Noise:
 
 
 class NoiseTracker:
-    """Découpe le flux en « bruits » sur le seul critère du volume.
+    """Splits the stream into "noises" on volume alone.
 
-    Indépendant de YAMNet et de son seuil : dès que le RMS dépasse
-    `rms_threshold`, un bruit s'ouvre ; il se ferme après `exit_negatives`
-    fenêtres sous le seuil. Les bruits couverts par un épisode détecté sont
-    marqués (`mark_covered`) et jetés par l'appelant — ne restent que les
-    « autres bruits », candidats à une promotion manuelle en couinement.
+    Independent of YAMNet and its threshold: as soon as the RMS goes above
+    `rms_threshold`, a noise opens; it closes after `exit_negatives` windows
+    below the threshold. Noises covered by a detected episode are marked
+    (`covered`) and dropped by the caller; only the "other noises" remain,
+    candidates for a manual promotion to whine.
     """
 
     def __init__(
         self,
         rms_threshold: float = NOISE_RMS,
-        # ~5 s de calme pour clore : deux bruits proches donnent UN clip
-        # plutôt que dix (mesuré en live : 4 clips/min avec 3 s).
+        # ~5 s of calm to close: two close noises give ONE clip rather than
+        # ten (measured live: 4 clips/min with 3 s).
         exit_negatives: int = 10,
-        # Un couinement dure au moins une seconde ; en dessous c'est un
-        # claquement, un pas, un artefact de fenêtre.
+        # A whine lasts at least a second; below that it's a click, a step,
+        # a window artifact.
         min_duration: float = 1.0,
         max_duration: float = 45.0,
         window_duration: float = WINDOW_DURATION,
@@ -372,12 +373,12 @@ class NoiseTracker:
         self._negatives = 0
 
     def push(self, window: WindowResult, covered: bool = False) -> list[Noise]:
-        """Ingère une fenêtre ; renvoie les bruits qui viennent de se clore.
+        """Ingest a window; return the noises that just closed.
 
-        `covered` : cette fenêtre appartient à un épisode de vocalise déjà
-        détecté. Le marquage a lieu AVANT la fermeture éventuelle — un bruit
-        se clôt plus tôt que l'épisode qui le contient (moins de fenêtres
-        négatives pour sortir), il serait sinon relâché comme « autre bruit ».
+        `covered`: this window belongs to an already detected vocalization
+        episode. The marking happens BEFORE any closing: a noise closes
+        earlier than the episode containing it (fewer negative windows to
+        exit), so it would otherwise be released as an "other noise".
         """
         closed: list[Noise] = []
         if covered and self._current is not None:
@@ -396,8 +397,8 @@ class NoiseTracker:
             noise.dog_score = max(noise.dog_score, window.dog_score)
             if window.top_label and window.rms >= noise.peak_rms:
                 noise.top_label = window.top_label
-            # Un bruit continu (aspirateur, travaux) ne doit pas produire un
-            # clip d'une heure : on le tronçonne.
+            # A continuous noise (vacuum cleaner, works) must not produce an
+            # hour-long clip: cut it into pieces.
             if noise.duration >= self.max_duration:
                 closed.extend(self._close())
             return closed
@@ -419,10 +420,10 @@ class NoiseTracker:
 
 
 class YamnetClassifier:
-    """Enveloppe du modèle YAMNet TFLite.
+    """Wrapper around the YAMNet TFLite model.
 
-    Chargement paresseux de tflite_runtime (ou tensorflow en secours) pour que
-    detector.py reste importable sans dépendance ML (tests, --help, etc.).
+    Lazy import of tflite_runtime (or tensorflow as a fallback) so that
+    detector.py stays importable without the ML dependency (tests, --help…).
     """
 
     def __init__(self, model_path: str, class_map_path: str):
@@ -451,7 +452,7 @@ class YamnetClassifier:
                 try:
                     import tensorflow as tf
 
-                    Interpreter = tf.lite.Interpreter  # module lazy : pas de from-import
+                    Interpreter = tf.lite.Interpreter  # lazy module: no from-import
                 except ImportError as exc:
                     raise RuntimeError(
                         "No TFLite interpreter installed. "
@@ -461,13 +462,13 @@ class YamnetClassifier:
 
     @staticmethod
     def _load_class_map(class_map_path: str) -> tuple[dict[str, list[int]], list[str]]:
-        """Renvoie ({famille|_extra|_dog|_veto: [indices]}, noms par index)."""
+        """Return ({family|_extra|_dog|_veto: [indices]}, names by index)."""
         name_to_index: dict[str, int] = {}
         with open(class_map_path, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 name_to_index[row["display_name"]] = int(row["index"])
-        # `names_by_index` et pas `names` : la boucle plus bas réutilise ce
-        # nom pour les classes d'un groupe (on renverrait VETO_CLASSES…).
+        # `names_by_index` and not `names`: the loop below reuses that name
+        # for the classes of a group (we would return VETO_CLASSES…).
         names_by_index = [""] * (max(name_to_index.values(), default=-1) + 1)
         for name, index in name_to_index.items():
             names_by_index[index] = name
@@ -489,23 +490,23 @@ class YamnetClassifier:
                     missing.append(name)
         if missing:
             raise RuntimeError(
-                f"Classes absentes de {class_map_path}: {missing}. "
-                "Vérifier que le fichier est bien yamnet_class_map.csv."
+                f"Classes missing from {class_map_path}: {missing}. "
+                "Check that the file really is yamnet_class_map.csv."
             )
         return indices, names_by_index
 
     def classify(self, waveform) -> tuple[float, dict[str, float], float, float, str]:
-        """waveform : np.ndarray float32 [-1, 1], 15600 échantillons à 16 kHz.
+        """waveform: np.ndarray float32 [-1, 1], 15600 samples at 16 kHz.
 
-        Renvoie (confiance max sur les classes cibles, scores max par famille,
-        preuve chien spécifique, score des classes oiseau/grincement, nom de
-        la classe la mieux notée toutes classes confondues).
+        Returns (max confidence over the target classes, max score per
+        family, dog-specific evidence, score of the bird/squeak classes, name
+        of the best-scoring class across all classes).
         """
         np = self._np
         self._interpreter.set_tensor(self._input_index, waveform.astype(np.float32))
         self._interpreter.invoke()
         scores = self._interpreter.get_tensor(self._scores_index)
-        frame_max = scores.max(axis=0)  # max sur les frames internes du modèle
+        frame_max = scores.max(axis=0)  # max over the model's internal frames
 
         family_scores = {
             family: float(frame_max[idx].max()) if idx else 0.0
