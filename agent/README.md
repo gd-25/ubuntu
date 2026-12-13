@@ -1,10 +1,10 @@
-# Agent local UBUNTU (PC Asus)
+# UBUNTU local agent (Asus PC)
 
-Écoute le flux audio RTSP de la caméra Tapo, détecte les vocalises du chien
-(YAMNet) et pousse épisodes + heartbeats vers Supabase. Aucune vidéo ni audio
-brut ne quitte la maison : seulement des événements JSON.
+Listens to the Tapo camera's RTSP audio stream, detects the dog's
+vocalizations (YAMNet) and pushes episodes + heartbeats to Supabase. No raw
+video or audio leaves the home: only JSON events.
 
-## Installation (Linux — cible principale)
+## Installation (Linux, main target)
 
 ```bash
 sudo apt install ffmpeg python3-venv    # Debian/Ubuntu
@@ -12,66 +12,65 @@ sudo apt install ffmpeg python3-venv    # Debian/Ubuntu
 cd agent
 python3 -m venv venv
 ./venv/bin/pip install -r requirements.txt
-./download_model.sh                     # télécharge YAMNet dans agent/models/
+./download_model.sh                     # downloads YAMNet into agent/models/
 
-cp .env.example .env                    # puis remplir (RTSP, Supabase, DOG_ID)
+cp .env.example .env                    # then fill in (RTSP, Supabase, DOG_ID)
 ```
 
-## Calibration (M2) — mode dry-run
+## Calibration (M2): dry-run mode
 
 ```bash
 ./venv/bin/python main.py --dry-run
 ```
 
-Rien n'est envoyé : les fenêtres positives et les épisodes sont loggés en
-console. Taquiner le chien (sonnette, bruit de croquettes…) et ajuster
-`CONFIDENCE_THRESHOLD` dans `.env` (défaut 0.3) : plus bas = plus sensible.
+Nothing is sent: positive windows and episodes are logged to the console.
+Tease the dog (doorbell, kibble noise…) and adjust `CONFIDENCE_THRESHOLD` in
+`.env` (default 0.3): lower = more sensitive.
 
-## Lancement en service (M6)
+## Running as a service (M6)
 
 ```bash
-sudo cp ubuntu-agent.service /etc/systemd/system/   # adapter User= et les chemins
+sudo cp ubuntu-agent.service /etc/systemd/system/   # adjust User= and the paths
 sudo systemctl daemon-reload
 sudo systemctl enable --now ubuntu-agent
 journalctl -u ubuntu-agent -f                        # logs
 ```
 
-`Restart=always` + reconnexion RTSP interne (backoff 1 → 60 s) : l'agent
-survit aux reboots caméra, coupures Wi-Fi et crashs.
+`Restart=always` + internal RTSP reconnection (backoff 1 → 60 s): the agent
+survives camera reboots, Wi-Fi drops and crashes.
 
 ## Windows (fallback)
 
-1. Installer les prérequis (PowerShell) puis **rouvrir le terminal** :
+1. Install the prerequisites (PowerShell), then **reopen the terminal**:
    ```powershell
    winget install -e --id Python.Python.3.12
    winget install -e --id Git.Git
    winget install -e --id Gyan.FFmpeg
    ```
-2. Dans `agent\` :
+2. In `agent\`:
    ```powershell
    py -3.12 -m venv venv
    .\venv\Scripts\pip install -r requirements.txt
-   .\venv\Scripts\pip install tensorflow    # remplace tflite-runtime (Linux only)
+   .\venv\Scripts\pip install tensorflow    # replaces tflite-runtime (Linux only)
    powershell -ExecutionPolicy Bypass -File download_model.ps1
-   copy .env.example .env                   # puis remplir
+   copy .env.example .env                   # then fill in
    ```
-3. Calibration : `.\venv\Scripts\python main.py --dry-run`
-4. Lancer `run.bat` (boucle avec redémarrage auto). Pour le démarrage au boot :
-   Planificateur de tâches → déclencheur « Au démarrage » → action `run.bat`,
-   cocher « Exécuter même si l'utilisateur n'est pas connecté ». Désactiver la
-   mise en veille dans les paramètres d'alimentation.
+3. Calibration: `.\venv\Scripts\python main.py --dry-run`
+4. Start `run.bat` (loop with automatic restart). To start at boot:
+   Task Scheduler → trigger "At startup" → action `run.bat`, tick "Run
+   whether user is logged on or not". Turn off sleep in the power settings.
 
-## Comportement
+## Behavior
 
-- **Pipeline** : ffmpeg extrait l'audio (PCM 16 kHz mono) → fenêtres YAMNet de
-  0,975 s toutes les 0,5 s → hystérésis (vocalise si ≥ 3/5 fenêtres positives,
-  calme après ≥ 8 négatives ≈ 4 s) → épisodes `{started_at, ended_at, kind,
+- **Pipeline**: ffmpeg extracts the audio (16 kHz mono PCM) → 0.975 s YAMNet
+  windows every 0.5 s → hysteresis (vocalizing if ≥ 3/5 positive windows,
+  calm after ≥ 8 negatives ≈ 4 s) → episodes `{started_at, ended_at, kind,
   avg_confidence, peak_confidence}`.
-- Épisodes < 1 s ignorés ; épisodes séparés de < 5 s fusionnés.
-- **Heartbeat** toutes les 60 s (`listening` / `camera_unreachable`, niveau RMS).
-- **File offline** : les épisodes non envoyés sont stockés dans `queue.db`
-  (SQLite) et rejoués à la reconnexion avec backoff exponentiel.
-- Empreinte visée : ~1 cœur CPU, < 500 Mo RAM (bornés par systemd).
+- Episodes < 1 s are ignored; episodes < 5 s apart are merged.
+- **Heartbeat** every 60 s (`listening` / `camera_unreachable`, RMS level).
+- **Offline queue**: unsent episodes are stored in `queue.db` (SQLite) and
+  replayed on reconnection with exponential backoff.
+- Target footprint: ~1 CPU core, < 500 MB RAM (capped by systemd).
 
 ## Importing a recording (no camera)
 
@@ -95,17 +94,17 @@ exist in the range (`--replace` to replace them). On macOS / Python ≥ 3.12:
 ./venv/bin/python -m pytest tests/ -v
 ```
 
-Couvre le cœur métier : hystérésis, fusion d'épisodes, durées minimales,
-vote de famille (bark/howl/whine), stats de confiance.
+Covers the core logic: hysteresis, episode merging, minimum durations,
+family vote (bark/howl/whine), confidence stats.
 
-## Fichiers
+## Files
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `main.py` | boucle principale : ffmpeg, reconnexion, heartbeats, signaux |
-| `detector.py` | classification YAMNet + machine à états des épisodes |
-| `uploader.py` | file SQLite + envoi PostgREST (service key) |
-| `ubuntu-agent.service` | unité systemd (`Restart=always`, limites CPU/RAM) |
-| `run.bat` | fallback Windows |
+| `main.py` | main loop: ffmpeg, reconnection, heartbeats, signals |
+| `detector.py` | YAMNet classification + episode state machine |
+| `uploader.py` | SQLite queue + PostgREST sending (service key) |
+| `ubuntu-agent.service` | systemd unit (`Restart=always`, CPU/RAM limits) |
+| `run.bat` | Windows fallback |
 | `import_recording.py` | after-the-fact import of an audio recording (session + episodes) |
-| `download_model.sh` | récupère `yamnet.tflite` + table des classes |
+| `download_model.sh` | fetches `yamnet.tflite` + the class map |

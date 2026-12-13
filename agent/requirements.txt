@@ -1,8 +1,8 @@
-# Agent UBUNTU — Python 3.11+
+# UBUNTU agent, Python 3.11+
 numpy>=1.26
 requests>=2.31
-# Interpréteur TFLite léger (cible principale : Linux).
-# Sur Windows/macOS, tflite-runtime n'existe pas : installer tensorflow>=2.16 à la place.
+# Lightweight TFLite interpreter (main target: Linux).
+# On Windows/macOS tflite-runtime does not exist: install tensorflow>=2.16 (or ai-edge-litert) instead.
 tflite-runtime>=2.14 ; sys_platform == "linux"
 
 # Dev / tests

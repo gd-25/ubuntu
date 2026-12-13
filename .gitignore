@@ -1,4 +1,4 @@
-# Secrets — ne jamais commiter
+# Secrets: never commit
 .env
 .env.*
 !.env.example
@@ -19,10 +19,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Outillage perso (skills Claude, MCP local) — jamais dans le repo public
+# Personal tooling (Claude skills, local MCP): never in the public repo
 .claude/
 
-# Divers
+# Misc
 .DS_Store
 agent/agent.log
 agent/dry_run_test.py

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Agent local UBUNTU — écoute le flux RTSP de la caméra Tapo et pousse les
-vocalises du chien (épisodes) + heartbeats vers Supabase.
+"""UBUNTU local agent: listens to the Tapo camera RTSP stream and pushes the
+dog's vocalizations (episodes) + heartbeats to Supabase.
 
-Usage :
-    python3 main.py               # mode normal (envoie vers Supabase)
-    python3 main.py --dry-run     # log en console, n'envoie rien (calibration)
+Usage:
+    python3 main.py               # normal mode (sends to Supabase)
+    python3 main.py --dry-run     # logs to the console, sends nothing (calibration)
 
-Config via fichier .env (voir .env.example) ou variables d'environnement.
+Config through a .env file (see .env.example) or environment variables.
 """
 
 from __future__ import annotations
@@ -45,27 +45,27 @@ HOP_BYTES = int(HOP_DURATION * SAMPLE_RATE) * BYTES_PER_SAMPLE
 WINDOW_BYTES = int(WINDOW_DURATION * SAMPLE_RATE) * BYTES_PER_SAMPLE
 HEARTBEAT_INTERVAL = 60  # s
 MAX_RTSP_BACKOFF = 60  # s
-# Watchdog audio : la Tapo ne sert l'audio qu'à un client RTSP à la fois, et
-# une connexion peut naître "sans audio" si le créneau est encore tenu par une
-# session fantôme. Si le flux reste sous SILENT_RMS pendant SILENT_SECONDS,
-# on se reconnecte après SILENT_RECONNECT_DELAY (le temps que la caméra libère
-# le créneau). Une maison vraiment silencieuse déclenche aussi ce cycle : sans
-# gravité, la coupure dure ~2 s toutes les 10 min.
+# Audio watchdog: the Tapo serves audio to only one RTSP client at a time, and
+# a connection can come up "without audio" if the slot is still held by a
+# ghost session. If the stream stays below SILENT_RMS for SILENT_SECONDS,
+# we reconnect after SILENT_RECONNECT_DELAY (time for the camera to free the
+# slot). A truly silent home also triggers this cycle: harmless, the cut
+# lasts ~2 s every 10 min.
 SILENT_RMS = 0.004
 SILENT_SECONDS = 600
 SILENT_RECONNECT_DELAY = 90  # s
-# Détection de gel : si aucune fenêtre audio n'est traitée pendant ce délai
-# alors que le flux est censé être vivant (socket TCP morte après un reboot
-# caméra : read() bloque sans erreur), le thread heartbeat tue ffmpeg pour
-# forcer la reconnexion, et le statut devient camera_unreachable.
+# Stall detection: if no audio window is processed during this delay while
+# the stream is supposed to be alive (TCP socket dead after a camera reboot:
+# read() blocks without error), the heartbeat thread kills ffmpeg to force
+# a reconnection, and the status becomes camera_unreachable.
 STALL_SECONDS = 30
-# Timeout I/O socket du démuxeur RTSP (µs) : une socket muette meurt au lieu
-# de bloquer. (Option `-timeout` de rtsp ; `-rw_timeout` a disparu de ffmpeg 8.)
+# Socket I/O timeout of the RTSP demuxer (µs): a silent socket dies instead
+# of blocking. (rtsp's `-timeout` option; `-rw_timeout` is gone in ffmpeg 8.)
 FFMPEG_SOCKET_TIMEOUT_US = "15000000"
 
 
 def load_env(path: Path) -> None:
-    """Charge un fichier .env minimaliste (KEY=VALUE) sans écraser l'environnement."""
+    """Load a minimal .env file (KEY=VALUE) without overriding the environment."""
     if not path.exists():
         return
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -89,11 +89,11 @@ class Agent:
         self.dry_run = args.dry_run
 
         if not self.rtsp_url:
-            sys.exit("CAMERA_RTSP_URL manquant (voir .env.example)")
+            sys.exit("CAMERA_RTSP_URL missing (see .env.example)")
         if not self.dry_run:
             for var in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "DOG_ID"):
                 if not os.environ.get(var):
-                    sys.exit(f"{var} manquant (voir .env.example)")
+                    sys.exit(f"{var} missing (see .env.example)")
 
         base = Path(__file__).resolve().parent
         self.tracker = EpisodeTracker(threshold=threshold)
@@ -108,7 +108,7 @@ class Agent:
             dry_run=self.dry_run,
         )
 
-        # Clips vidéo par épisode (désactivés en dry-run et via CLIP_ENABLED=false).
+        # Video clip per episode (disabled in dry-run and with CLIP_ENABLED=false).
         clips_enabled = (
             os.environ.get("CLIP_ENABLED", "true").lower() != "false" and not self.dry_run
         )
@@ -125,9 +125,9 @@ class Agent:
                 should_record=self.session_open,
             )
 
-        # Capture des « autres bruits » : tout ce qui dépasse le seuil de
-        # volume pendant une session, y compris ce que YAMNet ne retient pas
-        # (les couinements faibles ratés). Nécessite les clips.
+        # "Other noises" capture: everything above the volume threshold during a
+        # session, including what YAMNet does not keep (the faint whines it
+        # misses). Requires clips.
         self.noise_tracker = None
         self.noise_recorder = None
         if self.clip_recorder and os.environ.get("NOISE_CAPTURE", "true").lower() != "false":
@@ -142,18 +142,18 @@ class Agent:
 
         self.started_at = time.time()
         self.stream_alive = False
-        # Purge quotidienne des bruits de plus de 30 jours.
+        # Daily purge of noises older than 30 days.
         self.last_purge_at = 0.0
         self._supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
         self._service_key = os.environ.get("SUPABASE_SERVICE_KEY", "")
         self.last_rms = 0.0
-        # Max depuis le dernier heartbeat : un instantané raterait les
-        # aboiements entre deux battements.
+        # Max since the last heartbeat: a snapshot would miss the barks
+        # between two beats.
         self.max_rms = 0.0
         self.last_window_at = 0.0
         self._ffmpeg_proc = None
         self._stop = threading.Event()
-        # Le tracker est partagé entre la boucle d'écoute et le thread heartbeat.
+        # The tracker is shared between the listening loop and the heartbeat thread.
         self._tracker_lock = threading.Lock()
 
     # ------------------------------------------------------------ lifecycle
@@ -179,7 +179,7 @@ class Agent:
             try:
                 self._listen_once()
             except Exception:
-                log.exception("erreur inattendue dans la boucle d'écoute")
+                log.exception("unexpected error in the listening loop")
             self.stream_alive = False
             with self._tracker_lock:
                 events = self.tracker.flush()
@@ -189,8 +189,8 @@ class Agent:
                 break
             if self._silent_reconnect:
                 log.warning(
-                    "flux silencieux depuis %d min : reconnexion dans %ds "
-                    "(libération du créneau audio caméra)",
+                    "stream silent for %d min: reconnecting in %ds "
+                    "(freeing the camera audio slot)",
                     SILENT_SECONDS // 60,
                     SILENT_RECONNECT_DELAY,
                 )
@@ -198,10 +198,10 @@ class Agent:
                     break
                 backoff = 1.0
                 continue
-            # Connexion stable pendant > 1 min : on repart d'un backoff court.
+            # Connection stable for > 1 min: start again from a short backoff.
             if time.time() - started > 60:
                 backoff = 1.0
-            log.warning("flux RTSP perdu, reconnexion dans %.0fs", backoff)
+            log.warning("RTSP stream lost, reconnecting in %.0fs", backoff)
             if self._stop.wait(timeout=backoff):
                 break
             backoff = min(backoff * 2, MAX_RTSP_BACKOFF)
@@ -215,16 +215,16 @@ class Agent:
         if self.noise_recorder:
             self.noise_recorder.stop()
         self.uploader.stop()
-        log.info("agent arrêté proprement")
+        log.info("agent stopped cleanly")
 
     def _on_signal(self, signum, _frame) -> None:
-        log.info("signal %s reçu, arrêt en cours…", signum)
+        log.info("signal %s received, stopping…", signum)
         self._stop.set()
 
     # ------------------------------------------------------------ pipeline
 
     def _listen_once(self) -> None:
-        """Une session de connexion : lance ffmpeg et consomme l'audio jusqu'à la panne."""
+        """One connection: start ffmpeg and consume the audio until it fails."""
         import numpy as np
 
         cmd = [
@@ -232,12 +232,12 @@ class Agent:
             "-nostdin",
             "-loglevel", "error",
             "-rtsp_transport", "tcp",
-            # Socket muette (reboot caméra) → erreur au lieu de blocage infini.
+            # Silent socket (camera reboot) → error instead of blocking forever.
             "-timeout", FFMPEG_SOCKET_TIMEOUT_US,
-            # Timestamps Tapo cassés → warnings dts en boucle sinon.
+            # Broken Tapo timestamps → endless dts warnings otherwise.
             "-use_wallclock_as_timestamps", "1",
             "-i", self.rtsp_url,
-            # Sortie 1 : audio brut pour la détection.
+            # Output 1: raw audio for detection.
             "-map", "0:a",
             "-ac", "1",
             "-ar", str(SAMPLE_RATE),
@@ -245,11 +245,11 @@ class Agent:
             "pipe:1",
         ]
         if self.clip_recorder:
-            # Sortie 2 : segments vidéo+audio (tampon circulaire pour les clips).
+            # Output 2: video+audio segments (ring buffer for clips).
             cmd += segment_output_args(self.clip_recorder.clip_dir)
-        log.info("connexion au flux RTSP…")
-        # stderr dans un fichier : un pipe jamais consommé finit par se remplir
-        # (warnings dts répétés des Tapo) et bloque ffmpeg en silence.
+        log.info("connecting to the RTSP stream…")
+        # stderr to a file: a pipe nobody reads ends up full
+        # (repeated Tapo dts warnings) and silently blocks ffmpeg.
         stderr_file = tempfile.TemporaryFile()
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=stderr_file)
         self._ffmpeg_proc = proc
@@ -263,9 +263,9 @@ class Agent:
                 if not self.stream_alive:
                     self.stream_alive = True
                     self.last_window_at = time.time()
-                    log.info("flux RTSP connecté, écoute en cours")
+                    log.info("RTSP stream connected, listening")
                 buffer.extend(chunk)
-                # Garde exactement une fenêtre glissante.
+                # Keep exactly one sliding window.
                 if len(buffer) > WINDOW_BYTES:
                     del buffer[: len(buffer) - WINDOW_BYTES]
                 if len(buffer) < WINDOW_BYTES:
@@ -299,7 +299,7 @@ class Agent:
                 if self.dry_run and confidence >= self.tracker.threshold:
                     best = max(family_scores, key=lambda k: family_scores[k])
                     log.info(
-                        "🐶 fenêtre %s  conf=%.2f  chien=%.2f  veto=%.2f  famille=%s  rms=%.4f",
+                        "🐶 window %s  conf=%.2f  dog=%.2f  veto=%.2f  family=%s  rms=%.4f",
                         "VETO" if window.vetoed else "positive",
                         confidence,
                         dog_score,
@@ -328,17 +328,17 @@ class Agent:
                 log.warning("ffmpeg : %s", stderr.decode(errors="replace").strip()[-500:])
 
     def _emit(self, events) -> None:
-        """Répercute les événements live du tracker vers Supabase.
+        """Mirror the tracker's live events to Supabase.
 
-        open → INSERT immédiat (l'app voit l'épisode ~2-3 s après le début),
-        update → PATCH d'extension, close → PATCH final + clip vidéo,
-        discard → DELETE (épisode trop court).
+        open → immediate INSERT (the app sees the episode ~2-3 s after it starts),
+        update → extension PATCH, close → final PATCH + video clip,
+        discard → DELETE (episode too short).
         """
         for ev in events:
             ep = ev.episode
             if ev.action == "open":
                 log.info(
-                    "🔴 épisode OUVERT %s  kind=%s  rms=%.4f  (%s)",
+                    "🔴 episode OPEN %s  kind=%s  rms=%.4f  (%s)",
                     ev.episode_id[:8],
                     ep.kind,
                     ep.peak_rms,
@@ -346,9 +346,9 @@ class Agent:
                 )
                 self.uploader.enqueue_episode(
                     {
-                        # Id généré côté tracker : stable de l'open au close,
-                        # permet aussi de rattacher le clip vidéo (PATCH
-                        # clip_path) une fois l'upload terminé.
+                        # Id generated by the tracker: stable from open to close,
+                        # also used to attach the video clip (PATCH
+                        # clip_path) once the upload is done.
                         "id": ev.episode_id,
                         "dog_id": self.dog_id or None,
                         "started_at": utc_iso(ep.started_at),
@@ -373,7 +373,7 @@ class Agent:
                 )
                 if ev.action == "close":
                     log.info(
-                        "🔊 épisode CLOS %s  %s  %.1fs  avg=%.2f  peak=%.2f  rms=%.4f",
+                        "🔊 episode CLOSED %s  %s  %.1fs  avg=%.2f  peak=%.2f  rms=%.4f",
                         ev.episode_id[:8],
                         ep.kind,
                         ep.duration,
@@ -382,22 +382,22 @@ class Agent:
                         ep.peak_rms,
                     )
                     if self.clip_recorder:
-                        # x-upsert : un close après fusion réécrit le même clip
-                        # en plus long — jamais de doublon.
+                        # x-upsert: a close after a merge rewrites the same clip,
+                        # only longer; never a duplicate.
                         self.clip_recorder.request(
                             ev.episode_id, ep.started_at, ep.ended_at
                         )
             elif ev.action == "discard":
-                log.info("🗑 épisode trop court écarté %s", ev.episode_id[:8])
+                log.info("🗑 episode too short, discarded %s", ev.episode_id[:8])
                 self.uploader.enqueue_delete("vocal_episodes", ev.episode_id)
 
-    # ----------------------------------------------------- autres bruits
+    # ------------------------------------------------------- other noises
 
     def _push_noise(self, window: WindowResult, is_vocal: bool) -> None:
-        """Suit les bruits en parallèle des vocalises détectées.
+        """Track noises alongside the detected vocalizations.
 
-        Un bruit couvert par un épisode est déjà dans la chronologie de la
-        session : seuls les AUTRES bruits partent à l'enregistrement.
+        A noise covered by an episode is already in the session timeline:
+        only the OTHER noises get recorded.
         """
         if not self.noise_tracker or not self.noise_recorder:
             return
@@ -415,12 +415,12 @@ class Agent:
                 self.noise_recorder.request(noise)
 
     def session_open(self) -> bool:
-        """Une session est-elle ouverte pour le chien ?
+        """Is a session open for the dog?
 
-        La vidéo ne s'enregistre qu'en session : hors session (nuit, absence
-        non loggée), l'épisode reste audio seul. Appelé depuis le thread
-        clips (jamais la boucle audio) ; en cas de doute (réseau, panne
-        Supabase), pas de clip — l'épisode reste orphelin, donnée conservée.
+        Video is only recorded during a session: outside one (night, absence
+        not logged), the episode stays audio-only. Called from the clips
+        thread (never the audio loop); when in doubt (network, Supabase
+        outage), no clip: the episode stays orphaned, data kept.
         """
         try:
             resp = requests.get(
@@ -440,28 +440,28 @@ class Agent:
             resp.raise_for_status()
             return len(resp.json()) > 0
         except (requests.RequestException, ValueError) as exc:
-            log.warning("vérification de session impossible (%s) : pas de clip", exc)
+            log.warning("session check failed (%s): no clip", exc)
             return False
 
     # ------------------------------------------------------------ heartbeat
 
     def _heartbeat_loop(self) -> None:
         while not self._stop.wait(timeout=HEARTBEAT_INTERVAL):
-            # poll() expire la fenêtre de fusion même si le flux est
-            # silencieux ou coupé (la ligne en base est déjà à jour).
+            # poll() expires the merge window even if the stream is
+            # silent or cut (the database row is already up to date).
             with self._tracker_lock:
                 events = self.tracker.poll(time.time())
             self._emit(events)
-            # Flux gelé (socket morte) : le read() de la boucle principale
-            # bloque sans erreur — on tue ffmpeg d'ici pour la débloquer, et
-            # on dit la vérité dans le statut.
+            # Stalled stream (dead socket): the main loop's read() blocks
+            # without error, so we kill ffmpeg from here to unblock it, and
+            # report the truth in the status.
             stalled = (
                 self.stream_alive and time.time() - self.last_window_at > STALL_SECONDS
             )
             if stalled:
                 log.warning(
-                    "aucune fenêtre audio depuis %.0fs : flux gelé, arrêt de "
-                    "ffmpeg pour forcer la reconnexion",
+                    "no audio window for %.0fs: stream stalled, stopping "
+                    "ffmpeg to force a reconnection",
                     time.time() - self.last_window_at,
                 )
                 proc = self._ffmpeg_proc
@@ -482,8 +482,8 @@ class Agent:
                     "rms_level": round(rms, 5),
                 }
             )
-            # Rétention des « autres bruits » : une passe par jour suffit
-            # (elle traite jusqu'à PURGE_BATCH lignes, le reste attend).
+            # "Other noises" retention: one pass a day is enough
+            # (it handles up to PURGE_BATCH rows, the rest waits).
             if self.noise_recorder and time.time() - self.last_purge_at > 86_400:
                 self.last_purge_at = time.time()
                 try:
@@ -491,9 +491,9 @@ class Agent:
                         self._supabase_url, self._service_key, self.dog_id
                     )
                 except Exception:
-                    log.exception("purge des bruits : échec")
+                    log.exception("noise purge failed")
             log.debug(
-                "heartbeat status=%s rms=%.4f uptime=%.0fs file=%d",
+                "heartbeat status=%s rms=%.4f uptime=%.0fs queue=%d",
                 status,
                 self.last_rms,
                 time.time() - self.started_at,
@@ -506,14 +506,14 @@ def main() -> None:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="log les classifications en console sans rien envoyer (calibration)",
+        help="log classifications to the console without sending anything (calibration)",
     )
     parser.add_argument(
         "--env",
         default=str(Path(__file__).resolve().parent / ".env"),
-        help="chemin du fichier .env (défaut : ./agent/.env)",
+        help="path of the .env file (default: ./agent/.env)",
     )
-    parser.add_argument("-v", "--verbose", action="store_true", help="logs debug")
+    parser.add_argument("-v", "--verbose", action="store_true", help="debug logs")
     args = parser.parse_args()
 
     logging.basicConfig(

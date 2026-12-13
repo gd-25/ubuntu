@@ -1,9 +1,9 @@
-"""Envoi des événements vers Supabase (PostgREST) avec file locale SQLite.
+"""Sends events to Supabase (PostgREST) through a local SQLite queue.
 
-- Les épisodes passent par une file SQLite persistante : si Internet est coupé,
-  ils sont rejoués à la reconnexion (retry avec backoff exponentiel).
-- Les heartbeats sont envoyés en direct et jetés en cas d'échec : un heartbeat
-  périmé n'a aucune valeur.
+- Episodes go through a persistent SQLite queue: if the Internet is down,
+  they are replayed on reconnection (retry with exponential backoff).
+- Heartbeats are sent directly and dropped on failure: a stale heartbeat
+  is worthless.
 """
 
 from __future__ import annotations
@@ -54,14 +54,14 @@ class Uploader:
             )
             """
         )
-        # Colonnes ajoutées après coup (files queue.db déjà en production).
+        # Columns added later (queue.db files already in production).
         try:
             self._db.execute(
                 "ALTER TABLE pending_events ADD COLUMN op TEXT NOT NULL DEFAULT 'insert'"
             )
             self._db.execute("ALTER TABLE pending_events ADD COLUMN row_id TEXT")
         except sqlite3.OperationalError:
-            pass  # colonnes déjà présentes
+            pass  # columns already there
         self._db.commit()
 
         self._worker = threading.Thread(target=self._run, daemon=True, name="uploader")
@@ -73,7 +73,7 @@ class Uploader:
             self._worker.start()
 
     def stop(self, drain_seconds: float = 5.0) -> None:
-        """Demande l'arrêt et laisse un court délai pour vider la file."""
+        """Ask to stop and leave a short delay to drain the queue."""
         self._stop.set()
         self._wakeup.set()
         if self._worker.is_alive():
@@ -81,7 +81,7 @@ class Uploader:
 
     def enqueue_episode(self, payload: dict) -> None:
         if self.dry_run:
-            log.info("[dry-run] épisode : %s", json.dumps(payload, ensure_ascii=False))
+            log.info("[dry-run] episode: %s", json.dumps(payload, ensure_ascii=False))
             return
         with self._lock:
             self._db.execute(
@@ -92,9 +92,9 @@ class Uploader:
         self._wakeup.set()
 
     def enqueue_update(self, table: str, row_id: str, fields: dict) -> None:
-        """PATCH différé d'une ligne (ex. extension d'un épisode live)."""
+        """Deferred PATCH of a row (e.g. extension of a live episode)."""
         if self.dry_run:
-            log.info("[dry-run] update %s/%s : %s", table, row_id, json.dumps(fields))
+            log.info("[dry-run] update %s/%s: %s", table, row_id, json.dumps(fields))
             return
         with self._lock:
             self._db.execute(
@@ -106,7 +106,7 @@ class Uploader:
         self._wakeup.set()
 
     def enqueue_delete(self, table: str, row_id: str) -> None:
-        """DELETE différé d'une ligne (épisode live finalement trop court)."""
+        """Deferred DELETE of a row (live episode that ended up too short)."""
         if self.dry_run:
             log.info("[dry-run] delete %s/%s", table, row_id)
             return
@@ -121,7 +121,7 @@ class Uploader:
 
     def send_heartbeat(self, payload: dict) -> None:
         if self.dry_run:
-            log.debug("[dry-run] heartbeat : %s", json.dumps(payload))
+            log.debug("[dry-run] heartbeat: %s", json.dumps(payload))
             return
         try:
             resp = requests.post(
@@ -132,7 +132,7 @@ class Uploader:
             )
             resp.raise_for_status()
         except requests.RequestException as exc:
-            log.warning("heartbeat perdu (%s)", exc)
+            log.warning("heartbeat lost (%s)", exc)
 
     def queue_size(self) -> int:
         with self._lock:
@@ -157,7 +157,7 @@ class Uploader:
                 continue
 
             log.warning(
-                "envoi échoué, nouvel essai dans %.0fs (%d événements en attente)",
+                "send failed, retrying in %.0fs (%d events pending)",
                 backoff,
                 self.queue_size(),
             )
@@ -181,9 +181,9 @@ class Uploader:
             self._db.commit()
 
     def _send_batch(self, batch: list[tuple[int, str, str, str, str | None]]) -> bool:
-        # Regroupe les inserts par table (une requête par table) ; les updates
-        # et deletes partent individuellement. L'ordre par ligne est préservé :
-        # un insert précède toujours les updates/deletes de la même ligne.
+        # Group inserts by table (one request per table); updates and deletes
+        # go one by one. The per-row order is kept: an insert always comes
+        # before the updates/deletes of the same row.
         inserts: dict[str, list[tuple[int, dict]]] = {}
         mutations: list[tuple[int, str, str, str, dict]] = []
         for queue_id, table, payload, op, row_id in batch:
@@ -196,9 +196,9 @@ class Uploader:
             try:
                 resp = requests.post(
                     f"{self.base_url}/{table}",
-                    # resolution=merge-duplicates : un POST rejoué après un
-                    # succès partiel (timeout réseau) ne bloque pas la file
-                    # sur un conflit de clé primaire.
+                    # resolution=merge-duplicates: a POST replayed after a
+                    # partial success (network timeout) does not block the queue
+                    # on a primary key conflict.
                     headers={
                         **self.headers,
                         "Prefer": "return=minimal,resolution=merge-duplicates",
@@ -208,10 +208,10 @@ class Uploader:
                 )
                 resp.raise_for_status()
             except requests.RequestException as exc:
-                log.debug("POST %s : %s", table, exc)
+                log.debug("POST %s: %s", table, exc)
                 return False
             self._delete_rows([queue_id for queue_id, _ in rows])
-            log.info("%d événement(s) envoyé(s) vers %s", len(rows), table)
+            log.info("%d event(s) sent to %s", len(rows), table)
 
         for queue_id, op, table, row_id, fields in mutations:
             try:
@@ -230,8 +230,8 @@ class Uploader:
                     )
                 resp.raise_for_status()
             except requests.RequestException as exc:
-                log.debug("%s %s/%s : %s", op.upper(), table, row_id, exc)
+                log.debug("%s %s/%s: %s", op.upper(), table, row_id, exc)
                 return False
             self._delete_rows([queue_id])
-            log.debug("%s envoyé : %s/%s", op, table, row_id)
+            log.debug("%s sent: %s/%s", op, table, row_id)
         return True

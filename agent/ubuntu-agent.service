@@ -1,11 +1,11 @@
-# Unité systemd pour l'agent UBUNTU.
-# Installation :
+# systemd unit for the UBUNTU agent.
+# Installation:
 #   sudo cp ubuntu-agent.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now ubuntu-agent
-# Logs :  journalctl -u ubuntu-agent -f
+# Logs:  journalctl -u ubuntu-agent -f
 #
-# Adapter User= et les chemins si l'agent n'est pas dans /home/greg/ubuntu/agent.
+# Adjust User= and the paths if the agent is not in /home/greg/ubuntu/agent.
 
 [Unit]
 Description=UBUNTU Dog Alone Monitor - agent audio
@@ -19,11 +19,11 @@ WorkingDirectory=/home/greg/ubuntu/agent
 ExecStart=/home/greg/ubuntu/agent/venv/bin/python main.py
 Restart=always
 RestartSec=5
-# Garde-fous vieux portable : ~1 cœur CPU, 500 Mo RAM max.
+# Guard rails for an old laptop: ~1 CPU core, 500 MB RAM max.
 CPUQuota=100%
 MemoryMax=500M
-# L'agent gère lui-même la reconnexion RTSP ; systemd ne redémarre
-# que si le process meurt vraiment.
+# The agent handles RTSP reconnection itself; systemd only restarts
+# it if the process really dies.
 
 [Install]
 WantedBy=multi-user.target

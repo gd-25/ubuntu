@@ -1,14 +1,14 @@
-"""Clips vidéo par épisode.
+"""Video clip per episode.
 
-Le ffmpeg principal (voir main.py) écrit en continu des segments vidéo+audio
-de SEGMENT_SECONDS dans un tampon circulaire sur disque. À chaque épisode,
-ClipRecorder assemble les segments couvrant [début - preroll, fin + postroll],
-les remuxe en mp4 (vidéo copiée, audio réencodé en AAC — l'a-law Tapo n'est
-pas valide en mp4), uploade vers Supabase Storage (bucket `clips`, chemin
-{dog_id}/{episode_id}.mp4) puis renseigne clip_path sur l'épisode.
+The main ffmpeg (see main.py) continuously writes video+audio segments of
+SEGMENT_SECONDS into an on-disk ring buffer. For each episode,
+ClipRecorder assembles the segments covering [start - preroll, end + postroll],
+remuxes them to mp4 (video copied, audio re-encoded to AAC: the Tapo's a-law
+is not valid in mp4), uploads to Supabase Storage (`clips` bucket, path
+{dog_id}/{episode_id}.mp4), then sets clip_path on the episode.
 
-Tout tourne dans un thread dédié : l'assemblage attend la clôture du dernier
-segment (jusqu'à ~15 s) sans bloquer la boucle audio.
+Everything runs in a dedicated thread: assembly waits for the last segment
+to be closed (up to ~15 s) without blocking the audio loop.
 """
 
 from __future__ import annotations
@@ -26,16 +26,16 @@ import requests
 log = logging.getLogger("ubuntu.clips")
 
 SEGMENT_SECONDS = 4
-# Tampon : de quoi couvrir le preroll + un épisode long en attente de fusion.
+# Buffer: enough for the preroll + a long episode waiting for a merge.
 BUFFER_SECONDS = 150
-FINAL_SEGMENT_TIMEOUT = 15  # s d'attente max du segment couvrant la fin
+FINAL_SEGMENT_TIMEOUT = 15  # max wait (s) for the segment covering the end
 UPLOAD_TIMEOUT = 60  # s
 
 
 def segment_output_args(clip_dir: Path) -> list[str]:
-    """Sortie ffmpeg supplémentaire : segments vidéo+audio en tampon circulaire.
+    """Extra ffmpeg output: video+audio segments in a ring buffer.
 
-    Matroska plutôt que TS/MP4 : supporte l'a-law Tapo tel quel en copie.
+    Matroska rather than TS/MP4: it accepts the Tapo's a-law as-is in copy mode.
     """
     return [
         "-map", "0",
@@ -54,10 +54,10 @@ def pick_segments(
     clip_end: float,
     segment_seconds: float = SEGMENT_SECONDS,
 ) -> list[Path]:
-    """Sélectionne les segments couvrant [clip_start, clip_end].
+    """Select the segments covering [clip_start, clip_end].
 
-    `segments` : [(chemin, mtime)] où mtime ≈ heure de FIN du segment (le
-    fichier est clos quand le segment se termine). Pure : testé unitairement.
+    `segments`: [(path, mtime)] where mtime ≈ END time of the segment (the
+    file is closed when the segment ends). Pure: unit tested.
     """
     picked = [
         (mtime, path)
@@ -68,9 +68,9 @@ def pick_segments(
 
 
 def wait_for_final_segment(segments, clip_end: float) -> None:
-    """Attend (au plus FINAL_SEGMENT_TIMEOUT) la clôture du segment de fin.
+    """Wait (at most FINAL_SEGMENT_TIMEOUT) for the end segment to be closed.
 
-    `segments` : callable renvoyant [(chemin, mtime)].
+    `segments`: callable returning [(path, mtime)].
     """
     deadline = time.time() + FINAL_SEGMENT_TIMEOUT
     while time.time() < deadline:
@@ -80,7 +80,7 @@ def wait_for_final_segment(segments, clip_end: float) -> None:
 
 
 def build_mp4(paths: list[Path], out: Path) -> bool:
-    """Concatène des segments mkv en un mp4 (vidéo copiée, audio en AAC)."""
+    """Concatenate mkv segments into an mp4 (video copied, audio in AAC)."""
     with tempfile.TemporaryDirectory() as tmp:
         concat_list = Path(tmp) / "list.txt"
         concat_list.write_text(
@@ -95,7 +95,7 @@ def build_mp4(paths: list[Path], out: Path) -> bool:
         ]
         result = subprocess.run(cmd, capture_output=True, timeout=60)
         if result.returncode != 0 or not out.exists():
-            log.warning("remux échoué (%s)", result.stderr.decode(errors="replace")[-300:])
+            log.warning("remux failed (%s)", result.stderr.decode(errors="replace")[-300:])
             return False
     return True
 
@@ -108,7 +108,7 @@ class ClipRecorder:
         service_key: str,
         dog_id: str,
         on_uploaded,  # callable(episode_id, clip_path)
-        should_record=None,  # callable() -> bool : None = toujours
+        should_record=None,  # callable() -> bool: None = always
         preroll: float = 4.0,
         postroll: float = 2.0,
     ):
@@ -122,9 +122,9 @@ class ClipRecorder:
         }
         self.dog_id = dog_id
         self.on_uploaded = on_uploaded
-        # La vidéo ne s'enregistre qu'en session : les épisodes orphelins
-        # (nuit, absence non loggée…) restent audio seul. Vérifié dans CE
-        # thread pour ne jamais bloquer la boucle audio.
+        # Video is only recorded during a session: orphan episodes
+        # (night, absence not logged…) stay audio-only. Checked in THIS
+        # thread so the audio loop is never blocked.
         self.should_record = should_record
         self.preroll = preroll
         self.postroll = postroll
@@ -144,7 +144,7 @@ class ClipRecorder:
         self._worker.join(timeout=10)
 
     def request(self, episode_id: str, started_at: float, ended_at: float) -> None:
-        """Demande un clip pour un épisode (non bloquant)."""
+        """Request a clip for an episode (non-blocking)."""
         self._queue.put((episode_id, started_at, ended_at))
 
     # ---------------------------------------------------------------- worker
@@ -161,11 +161,11 @@ class ClipRecorder:
             episode_id, started_at, ended_at = item
             try:
                 if self.should_record is not None and not self.should_record():
-                    log.info("clip %s : hors session, épisode audio seul", episode_id)
+                    log.info("clip %s: no session, audio-only episode", episode_id)
                 else:
                     self._make_clip(episode_id, started_at, ended_at)
             except Exception:
-                log.exception("clip %s : échec", episode_id)
+                log.exception("clip %s: failed", episode_id)
             self._cleanup()
 
     def _segments(self) -> list[tuple[Path, float]]:
@@ -185,13 +185,13 @@ class ClipRecorder:
 
         paths = pick_segments(self._segments(), clip_start, clip_end)
         if not paths:
-            log.warning("clip %s : aucun segment disponible", episode_id)
+            log.warning("clip %s: no segment available", episode_id)
             return
 
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / f"{episode_id}.mp4"
             if not build_mp4(paths, out):
-                log.warning("clip %s : remux échoué", episode_id)
+                log.warning("clip %s: remux failed", episode_id)
                 return
             self._upload(episode_id, out)
 
@@ -206,7 +206,7 @@ class ClipRecorder:
             )
             resp.raise_for_status()
         except requests.RequestException as exc:
-            log.warning("clip %s : upload échoué (%s)", episode_id, exc)
+            log.warning("clip %s: upload failed (%s)", episode_id, exc)
             return
-        log.info("🎬 clip uploadé : %s (%.0f ko)", clip_path, mp4.stat().st_size / 1024)
+        log.info("🎬 clip uploaded: %s (%.0f kB)", clip_path, mp4.stat().st_size / 1024)
         self.on_uploaded(episode_id, clip_path)
