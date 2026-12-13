@@ -86,7 +86,7 @@ export function parisHour(iso: string): number {
   return parseInt(hour, 10);
 }
 
-/** Le jour de `day` (année/mois/jour) avec l'heure de `time` (h/min). */
+/** The day of `day` (year/month/day) with the time of `time` (h/min). */
 export function combineDayTime(day: Date, time: Date): Date {
   const result = new Date(day);
   result.setHours(time.getHours(), time.getMinutes(), 0, 0);
@@ -94,10 +94,10 @@ export function combineDayTime(day: Date, time: Date): Date {
 }
 
 /**
- * Plage horaire saisie sur un jour donné : la fin est calée sur le MÊME
- * jour que le début, et si elle tombe avant (ex. 23 h 50 → 00 h 20) elle
- * passe au lendemain. La durée est donc toujours entre 0 et 24 h — fini
- * les 19 h 10 → 19 h 20 comptés un jour plus tard.
+ * Time range entered on a given day: the end is set on the SAME
+ * day as the start, and if it falls before it (e.g. 23:50 → 00:20) it
+ * moves to the next day. The duration is therefore always between 0 and 24 h;
+ * no more 19:10 → 19:20 counted one day later.
  */
 export function rangeOnDay(day: Date, startTime: Date, endTime: Date): { start: Date; end: Date } {
   const start = combineDayTime(day, startTime);
@@ -140,7 +140,7 @@ export const KIND_LABELS: Record<string, string> = {
   whine: 'Gémissement',
 };
 
-/** Emoji par type de vocalise (listes d'épisodes, panneau live). */
+/** Emoji per vocalization type (episode lists, live panel). */
 export const KIND_EMOJI: Record<string, string> = {
   bark: '🐶',
   howl: '🌕',
@@ -148,9 +148,9 @@ export const KIND_EMOJI: Record<string, string> = {
 };
 
 /**
- * Volume d'un épisode (RMS max 0..1, mesuré par l'agent) sur une échelle
- * 1-5 lisible. Repères issus des clips réels : ~0.003 couinement discret,
- * ~0.03 aboiement net, ~0.09 aboiement très fort près de la caméra.
+ * Episode volume (max RMS 0..1, measured by the agent) on a readable
+ * 1-5 scale. Reference points from real clips: ~0.003 quiet whine,
+ * ~0.03 clear bark, ~0.09 very loud bark near the camera.
  */
 export function formatVolume(rms: number | null | undefined): string | null {
   if (rms == null || rms <= 0) return null;

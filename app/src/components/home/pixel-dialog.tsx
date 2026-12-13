@@ -6,9 +6,9 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Boîte de dialogue rétro commune aux modales de l'écran d'accueil :
- * fond assombri, cadre pixel avec ombre portée dure, titre, contenu libre.
- * Alignée en haut (dans l'espace vert au-dessus des arbres) via `topOffset`.
+ * Retro dialog box shared by the home screen modals:
+ * dimmed background, pixel frame with a hard drop shadow, title, free content.
+ * Aligned at the top (in the green space above the trees) via `topOffset`.
  */
 export function PixelDialog({
   visible,
@@ -20,7 +20,7 @@ export function PixelDialog({
   visible: boolean;
   onRequestClose: () => void;
   title: string;
-  /** Décalage du haut de l'écran (généralement insets.top + 40). */
+  /** Offset from the top of the screen (usually insets.top + 40). */
   topOffset: number;
   children: React.ReactNode;
 }) {
@@ -28,9 +28,9 @@ export function PixelDialog({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onRequestClose}>
       <View style={[styles.backdrop, { paddingTop: topOffset }]}>
-        {/* Pas d'animation Reanimated `entering` ici : dans une Modal
-            native elle peut rester bloquée à l'état initial (boîte
-            invisible, vu dans Expo Go) — le fade natif de la Modal suffit. */}
+        {/* No Reanimated `entering` animation here: inside a native
+            Modal it can stay stuck in its initial state (invisible
+            box, seen in Expo Go); the Modal's native fade is enough. */}
         <View
           style={[
             styles.dialog,
@@ -48,16 +48,16 @@ export function PixelDialog({
   );
 }
 
-/** Libellé de champ dans un dialogue. */
+/** Field label in a dialog. */
 export function DialogLabel({ children }: { children: React.ReactNode }) {
   const colors = useTheme();
   return <Text style={[styles.label, { color: colors.textSecondary }]}>{children}</Text>;
 }
 
 /**
- * Champ date sur toute la ligne (libellé à gauche, sélecteur à droite) :
- * l'événement est daté d'aujourd'hui par défaut, modifiable si on le
- * saisit après coup.
+ * Full-width date field (label on the left, picker on the right):
+ * the event is dated today by default, editable if it is
+ * entered after the fact.
  */
 export function DialogDate({
   value,
@@ -87,7 +87,7 @@ export function DialogDate({
   );
 }
 
-/** Rangée ANNULER / valider en bas de dialogue. */
+/** ANNULER / confirm row at the bottom of a dialog. */
 export function DialogButtons({
   onCancel,
   onConfirm,
@@ -127,9 +127,9 @@ export function DialogButtons({
 }
 
 /**
- * Chip pixel sélectionnable (fraction de ration, caca, lieu de dodo…).
- * `big` : bouton objet « 3D » — plus haut, emoji en grand, ombre portée
- * dure quand il est sélectionné.
+ * Selectable pixel chip (ration fraction, poop, sleeping place…).
+ * `big`: "3D" object button; taller, large emoji, hard drop shadow
+ * when selected.
  */
 export function Chip({
   label,
@@ -140,13 +140,13 @@ export function Chip({
   emojiSize,
   style,
 }: {
-  /** Absent : bouton objet à emoji seul. */
+  /** Absent: emoji-only object button. */
   label?: string;
   emoji?: string;
   selected: boolean;
   onPress: () => void;
   big?: boolean;
-  /** Taille de l'emoji (ex. petit caca 16, gros caca 26). */
+  /** Emoji size (e.g. small poop 16, big poop 26). */
   emojiSize?: number;
   style?: ViewStyle;
 }) {
@@ -182,10 +182,10 @@ export function Chip({
 }
 
 /**
- * Champ texte libre commun aux modales (observations, détails…). La touche
- * retour du clavier (en bas à droite) devient « OK » et FERME le clavier :
- * un champ multiligne garderait sinon le clavier bloqué ouvert (pas de
- * retour à la ligne dans les notes, tant pis).
+ * Free text field shared by the modals (observations, details…). The
+ * keyboard's return key (bottom right) becomes "OK" and CLOSES the keyboard:
+ * a multiline field would otherwise keep the keyboard stuck open (no
+ * line breaks in notes, too bad).
  */
 export function DialogNotes({
   value,

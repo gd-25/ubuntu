@@ -22,7 +22,7 @@ const MEAL_KINDS: { value: MealKind; emoji: string; label: string }[] = [
   { value: 'other', emoji: '🍗', label: 'AUTRE' },
 ];
 
-/** Repas : fraction de la ration + heure (spinner rétro). */
+/** Meal: fraction of the ration + time (retro spinner). */
 export function FeedModal({
   visible,
   topOffset,
@@ -43,8 +43,8 @@ export function FeedModal({
   const [day, setDay] = useState<Date>(new Date());
   const [time, setTime] = useState<Date>(new Date());
 
-  // Réinitialise le formulaire à chaque ouverture (ajustement pendant le
-  // rendu — pas de setState dans un effet).
+  // Resets the form on every opening (adjusted during
+  // render; no setState in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);

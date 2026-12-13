@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 const CHART_HEIGHT = 160;
 const PADDING_TOP = 16;
 const PADDING_BOTTOM = 24;
-/** Place réservée aux libellés quand ils sont écrits à la verticale. */
+/** Space reserved for labels when they are written vertically. */
 const PADDING_BOTTOM_VERTICAL = 46;
 const PLOT_HEIGHT = CHART_HEIGHT - PADDING_TOP - PADDING_BOTTOM;
 
@@ -27,7 +27,7 @@ export function BarChart({
   data: ChartPoint[];
   formatValue: (value: number) => string;
   color?: string;
-  /** Libellés écrits à la verticale (dates serrées : 14 jours d'affilée). */
+  /** Labels written vertically (tight dates: 14 days in a row). */
   verticalLabels?: boolean;
 }) {
   const colors = useTheme();
@@ -37,8 +37,8 @@ export function BarChart({
   if (data.length === 0) return null;
   const max = Math.max(...data.map((d) => d.value), 1);
   const slot = width / data.length;
-  // Barres plus fines quand les libellés sont verticaux : l'espace entre
-  // deux dates reste visible même sur 14 jours.
+  // Thinner bars when labels are vertical: the space between
+  // two dates stays visible even over 14 days.
   const barWidth = Math.max(Math.min(slot * (verticalLabels ? 0.5 : 0.6), 48), 5);
   const axisY = PADDING_TOP + PLOT_HEIGHT;
   const chartHeight =
@@ -78,8 +78,8 @@ export function BarChart({
           ))}
           {data.map((point, i) => {
             const cx = i * slot + slot / 2;
-            // Vertical : le texte est ancré sous l'axe et se lit de bas en
-            // haut (rotation −90° autour de son point d'ancrage).
+            // Vertical: the text is anchored under the axis and reads bottom to
+            // top (rotated −90° around its anchor point).
             const y = verticalLabels ? axisY + 7 : chartHeight - 8;
             return (
               <SvgText

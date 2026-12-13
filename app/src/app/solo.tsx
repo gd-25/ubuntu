@@ -2,9 +2,9 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 
 /**
- * Cible du deep link `ubuntu:///solo` (tap sur le widget quand aucune
- * session n'est en cours) : renvoie vers la Maison avec un nonce — l'écran
- * lance alors une session SOLO comme si on avait tapé le bouton.
+ * Target of the `ubuntu:///solo` deep link (tap on the widget when no
+ * session is running): redirects to Home with a nonce; the screen
+ * then starts a SOLO session as if the button had been tapped.
  */
 export default function SoloDeepLink() {
   const [nonce] = useState(() => String(Date.now()));

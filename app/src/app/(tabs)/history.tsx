@@ -29,7 +29,7 @@ import type {
 } from '@/lib/types';
 import { useDog } from '@/lib/use-dog';
 
-/** Types d'événements du journal (filtrables). */
+/** Journal event types (filterable). */
 type EventType =
   | 'session'
   | 'walk'
@@ -81,10 +81,10 @@ const NIGHT_LOCATION_LABELS = {
 
 const MEAL_KIND_LABELS = { kibble: 'croquettes', pate: 'pâté', other: 'autre' } as const;
 
-/** Seuil de calme (%) à partir duquel une session est « réussie ». */
+/** Calm threshold (%) from which a session counts as "successful". */
 const CALM_SUCCESS_PERCENT = 90;
 
-/** Périodes proposées par le bouton COPIER (`days: null` = tout). */
+/** Periods offered by the COPY button (`days: null` = everything). */
 interface CopyRange {
   label: string;
   days: number | null;
@@ -97,14 +97,14 @@ const COPY_RANGES: CopyRange[] = [
   { label: 'Tout l’historique', days: null },
 ];
 
-/** Où les humains étaient pendant la session. */
+/** Where the humans were during the session. */
 const HUMAN_LOCATION_LABELS: Record<HumanLocation, string> = {
   couloir: 'Couloir',
   en_bas: 'En bas',
   dehors: 'Dehors',
 };
 
-/** Les colonnes de `sessions` absentes de la vue session_summaries. */
+/** The `sessions` columns missing from the session_summaries view. */
 interface SessionExtras {
   participants: Participant[] | null;
   greg_location: HumanLocation | null;
@@ -114,8 +114,8 @@ interface SessionExtras {
 }
 
 /**
- * Qui a laissé Ubuntu seul (remplace l'ancienne particularité « Départ à
- * deux ») — affiché sous chaque session et repris dans l'export texte.
+ * Who left Ubuntu alone (replaces the old "Leaving together" particular)
+ * — shown under each session and included in the text export.
  */
 function participantsLabel(people: Participant[] | null | undefined): string | null {
   if (!people || people.length === 0) return null;
@@ -125,9 +125,9 @@ function participantsLabel(people: Participant[] | null | undefined): string | n
 }
 
 /**
- * Où étaient les participants : une seule mention si tout le monde était au
- * même endroit, sinon les deux séparées par une barre. Les vieilles sessions
- * retombent sur l'ancien champ unique `human_location`.
+ * Where the participants were: a single mention if everyone was in the
+ * same place, otherwise both separated by a bar. Old sessions
+ * fall back to the old single `human_location` field.
  */
 function locationLabel(extras: SessionExtras | undefined): string | null {
   if (!extras) return null;
@@ -148,28 +148,28 @@ const FRACTION_LABELS: Record<number, string> = {
   1: 'toute la ration',
 };
 
-/** Un événement du flux unifié : deux lignes (titre + info), lien détail,
- * suppression par swipe. */
+/** An event of the unified feed: two lines (title + info), detail link,
+ * swipe to delete. */
 interface FeedItem {
   key: string;
   type: EventType;
   at: string;
-  /** Ligne 1 : emoji + heure(s). */
+  /** Line 1: emoji + time(s). */
   title: string;
-  /** Ligne 2 : les infos, en une seule ligne. */
+  /** Line 2: the info, on a single line. */
   detail: string;
-  /** % calme, à droite (sessions de solitude uniquement). */
+  /** % calm, on the right (alone sessions only). */
   calmPercent?: number;
-  /** Route du détail (éditable pour tout sauf les sessions). */
+  /** Detail route (editable for everything except sessions). */
   href: Href;
-  /** Table + id pour la suppression par swipe. */
+  /** Table + id for swipe-to-delete. */
   table: 'sessions' | 'activities' | 'nights' | 'overall_sessions';
   id: string;
 }
 
 interface DaySection {
   title: string;
-  /** Clé triable du jour (AAAA-MM-JJ, heure de Paris) — note du jour. */
+  /** Sortable day key (YYYY-MM-DD, Paris time), for the day note. */
   dayKey: string;
   data: FeedItem[];
 }
@@ -179,21 +179,21 @@ export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
   const { dog } = useDog();
   const [summaries, setSummaries] = useState<SessionSummary[]>([]);
-  /** Participants et localisations, par id de session. */
+  /** Participants and locations, by session id. */
   const [sessionExtras, setSessionExtras] = useState<Record<string, SessionExtras>>({});
   const [activities, setActivities] = useState<Activity[]>([]);
   const [nights, setNights] = useState<Night[]>([]);
   const [overalls, setOveralls] = useState<OverallSession[]>([]);
-  /** Notes de journée, indexées par jour AAAA-MM-JJ. */
+  /** Day notes, indexed by YYYY-MM-DD day. */
   const [dayNotes, setDayNotes] = useState<Record<string, DayNote>>({});
-  /** Jour en cours d'édition dans la modale note (clé + libellé). */
+  /** Day being edited in the note modal (key + label). */
   const [noteEditor, setNoteEditor] = useState<{ dayKey: string; title: string } | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
-  /** Objectifs quotidiens (pour la légende de l'export COPIER). */
+  /** Daily goals (for the legend of the COPY export). */
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [enabled, setEnabled] = useState<EventType[]>(ALL_TYPES);
   const [filterOpen, setFilterOpen] = useState(false);
-  /** Menu de période du bouton COPIER. */
+  /** Period menu of the COPY button. */
   const [copyOpen, setCopyOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -213,7 +213,7 @@ export default function HistoryScreen() {
         .not('ended_at', 'is', null)
         .order('started_at', { ascending: false })
         .limit(100),
-      // Participants et localisations : absents de la vue session_summaries.
+      // Participants and locations: missing from the session_summaries view.
       supabase
         .from('sessions')
         .select('id, participants, greg_location, fiona_location, human_location')
@@ -225,7 +225,7 @@ export default function HistoryScreen() {
       supabase.from('day_notes').select('*').order('day', { ascending: false }).limit(120),
     ]);
     if (sessionsRes.error)
-      console.warn('Chargement de l’historique impossible :', sessionsRes.error.message);
+      console.warn('Could not load history:', sessionsRes.error.message);
     setSummaries((sessionsRes.data as SessionSummary[] | null) ?? []);
     const extras: Record<string, SessionExtras> = {};
     for (const row of ((extrasRes.data as ({ id: string } & SessionExtras)[] | null) ?? [])) {
@@ -244,7 +244,7 @@ export default function HistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-      // Objectifs quotidiens (paramétrables dans Réglages).
+      // Daily goals (configurable in Settings).
       if (dog) fetchGoals(dog.id).then(setGoals);
     }, [load, dog])
   );
@@ -255,7 +255,7 @@ export default function HistoryScreen() {
     setIsRefreshing(false);
   }, [load]);
 
-  // ---------------------------------------------------- Flux unifié filtré
+  // ---------------------------------------------------- Filtered unified feed
 
   const sections = useMemo<DaySection[]>(() => {
     const items: FeedItem[] = [];
@@ -267,15 +267,15 @@ export default function HistoryScreen() {
         const seconds = s.ended_at
           ? (new Date(s.ended_at).getTime() - new Date(s.started_at).getTime()) / 1000
           : 0;
-        // Session réussie (≥ 90 % de calme) : pastille verte ; sinon
-        // pastille rouge et pourcentage en rouge.
+        // Successful session (≥ 90 % calm): green dot; otherwise
+        // red dot and percentage in red.
         const dot = s.calm_percent >= CALM_SUCCESS_PERCENT ? '🟢' : '🔴';
         items.push({
           key: `s-${s.session_id}`,
           type: 'session',
           at: s.started_at,
           title: `${dot} ${formatTime(s.started_at)}${s.ended_at ? ` → ${formatTime(s.ended_at)}` : ''}`,
-          // Durée · qui participait · temps vocalisé · où ils étaient.
+          // Duration · who took part · time vocalized · where they were.
           detail: info([
             formatDuration(seconds),
             participantsLabel(sessionExtras[s.session_id]?.participants),
@@ -399,7 +399,7 @@ export default function HistoryScreen() {
         items.push({
           key: `n-${n.id}`,
           type: 'night',
-          // Groupée sur le jour du RÉVEIL (la nuit du 20 au 21 se lit le 21).
+          // Grouped on the WAKE-UP day (the night of the 20th to the 21st shows on the 21st).
           at: n.ended_at,
           title: `🌙 ${formatTime(n.started_at)} → ${formatTime(n.ended_at)}`,
           detail: info([
@@ -445,13 +445,13 @@ export default function HistoryScreen() {
     return byDay;
   }, [summaries, sessionExtras, activities, nights, overalls, enabled]);
 
-  /** Enregistre (upsert) ou efface la note du jour en cours d'édition. */
+  /** Saves (upsert) or clears the note of the day being edited. */
   const saveDayNote = useCallback(async () => {
     if (!noteEditor || !dog) return;
     const content = noteDraft.trim();
     const { dayKey } = noteEditor;
     if (!content) {
-      // Champ vidé → la note disparaît.
+      // Field cleared → the note goes away.
       const { error } = await supabase
         .from('day_notes')
         .delete()
@@ -493,7 +493,7 @@ export default function HistoryScreen() {
     );
   }, []);
 
-  /** Suppression par swipe, pour tous les types d'entrées. */
+  /** Swipe-to-delete, for every entry type. */
   const deleteItem = useCallback(
     (item: FeedItem) => {
       Alert.alert(
@@ -523,13 +523,13 @@ export default function HistoryScreen() {
   );
 
   /**
-   * COPIER : l'historique en texte brut sur la période choisie, pensé pour
-   * être collé dans un LLM (légende en tête, événements groupés par jour,
-   * du plus ancien au plus récent, durées et commentaires inclus).
+   * COPY: the history as plain text over the chosen period, designed to
+   * be pasted into an LLM (legend first, events grouped by day,
+   * oldest to newest, durations and comments included).
    *
-   * Les données sont RECHARGÉES ici : les listes de l'écran sont plafonnées
-   * (100 sessions, 200 activités…) et ne suffisent pas pour « tout
-   * l'historique ».
+   * The data is RELOADED here: the screen's lists are capped
+   * (100 sessions, 200 activities…) and are not enough for "the whole
+   * history".
    */
   const copyRange = useCallback(async (range: CopyRange) => {
     setCopyOpen(false);
@@ -556,7 +556,7 @@ export default function HistoryScreen() {
         .gte('started_at', sinceIso)
         .order('started_at', { ascending: true })
         .limit(1000),
-      // Notes, participants et localisations : pas dans session_summaries.
+      // Notes, participants and locations: not in session_summaries.
       supabase
         .from('sessions')
         .select('id, notes, participants, greg_location, fiona_location, human_location')
@@ -680,7 +680,7 @@ export default function HistoryScreen() {
       if (day !== currentDay) {
         currentDay = day;
         byDay.push(`\n=== ${day} ===`);
-        // Note libre de la journée (ex. où était Ubuntu), en tête du jour.
+        // Free note for the day (e.g. where Ubuntu was), at the top of the day.
         const note = rangeDayNotes[parisDayKey(line.at)];
         if (note) byDay.push(`Note du jour : ${note.content}`);
       }
@@ -716,7 +716,7 @@ export default function HistoryScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      {/* Titre fixe + bouton FILTRER */}
+      {/* Fixed title + FILTER button */}
       <View style={styles.titleWrap}>
         <ScreenTitle
           title="JOURNAL"
@@ -762,8 +762,8 @@ export default function HistoryScreen() {
         }
         renderSectionHeader={({ section }) => (
           <View style={[styles.dayHeader, { backgroundColor: colors.background }]}>
-            {/* Tap sur la date → note libre de la journée, affichée juste
-                à côté (une ligne max, ellipsée). */}
+            {/* Tap on the date → free note for the day, shown right
+                next to it (one line max, ellipsized). */}
             <Pressable
               onPress={() => {
                 setNoteEditor({ dayKey: section.dayKey, title: section.title });
@@ -787,7 +787,7 @@ export default function HistoryScreen() {
         renderItem={({ item }) => <FeedRow item={item} onDelete={() => deleteItem(item)} />}
       />
 
-      {/* COPIER : choix de la période avant de remplir le presse-papier */}
+      {/* COPY: pick the period before filling the clipboard */}
       <PixelDialog
         visible={copyOpen}
         onRequestClose={() => setCopyOpen(false)}
@@ -808,7 +808,7 @@ export default function HistoryScreen() {
         </Pressable>
       </PixelDialog>
 
-      {/* Filtres : sélectionner les événements à afficher */}
+      {/* Filters: select the events to show */}
       <PixelDialog
         visible={filterOpen}
         onRequestClose={() => setFilterOpen(false)}
@@ -836,7 +836,7 @@ export default function HistoryScreen() {
         />
       </PixelDialog>
 
-      {/* Note du jour : texte libre attaché à la journée (lieu de Boubou…) */}
+      {/* Day note: free text attached to the day (where Boubou was…) */}
       <PixelDialog
         visible={!!noteEditor}
         onRequestClose={() => setNoteEditor(null)}
@@ -859,9 +859,9 @@ export default function HistoryScreen() {
 }
 
 /**
- * Ligne unifiée du journal : deux lignes (emoji + heures, puis les infos),
- * fond plein sans bordure, % calme à droite pour les sessions de
- * solitude uniquement. Tap → détail, swipe → suppression.
+ * Unified journal row: two lines (emoji + times, then the info),
+ * solid background without border, % calm on the right for alone
+ * sessions only. Tap → detail, swipe → delete.
  */
 function FeedRow({ item, onDelete }: { item: FeedItem; onDelete: () => void }) {
   const colors = useTheme();
@@ -900,12 +900,12 @@ function FeedRow({ item, onDelete }: { item: FeedItem; onDelete: () => void }) {
   );
 }
 
-/** Largeur du bouton SUPPRIMER + sa marge (pour le slide-in). */
+/** Width of the DELETE button + its margin (for the slide-in). */
 const DELETE_WIDTH = 104 + Spacing.sm;
 
 /**
- * Bouton SUPPRIMER qui GLISSE depuis le bord droit en suivant le doigt
- * (au lieu d'être simplement révélé sous la ligne).
+ * DELETE button that SLIDES in from the right edge following the finger
+ * (instead of simply being revealed under the row).
  */
 function DeleteAction({
   drag,
@@ -932,7 +932,7 @@ function DeleteAction({
   );
 }
 
-/** Swipe vers la gauche → bouton SUPPRIMER pixel. */
+/** Swipe left → pixel DELETE button. */
 function SwipeableRow({
   onDelete,
   children,
@@ -979,7 +979,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
   },
-  // Une période par ligne (le Chip est en flex: 1).
+  // One period per row (the Chip is flex: 1).
   copyRow: {
     flexDirection: 'row',
   },
@@ -996,7 +996,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingBottom: 24,
   },
-  // Date + note de la journée côte à côte (la note s'ellipse sur 1 ligne).
+  // Date + day note side by side (the note is ellipsized on 1 line).
   dayHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1020,7 +1020,7 @@ const styles = StyleSheet.create({
   rowWrapper: {
     marginBottom: Spacing.sm,
   },
-  // Deux lignes, fond plein, sans bordure.
+  // Two lines, solid background, no border.
   row: {
     borderRadius: 2,
     paddingHorizontal: Spacing.md,
@@ -1038,7 +1038,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     flexShrink: 1,
   },
-  // Le pourcentage de calme, en gros (sessions de solitude uniquement).
+  // The calm percentage, large (alone sessions only).
   calm: {
     fontSize: 14,
   },

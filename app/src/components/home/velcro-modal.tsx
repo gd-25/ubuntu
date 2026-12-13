@@ -9,8 +9,8 @@ import { formatDuration, rangeOnDay } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
 /**
- * Velcro : Ubuntu pot de colle 🍯 — il nous suit partout, collé à nous.
- * Heure de début et de fin + notes, comme une sortie.
+ * Velcro: clingy Ubuntu 🍯, following us everywhere, stuck to us.
+ * Start and end time + notes, like an outing.
  */
 export function VelcroModal({
   visible,
@@ -31,8 +31,8 @@ export function VelcroModal({
   const [end, setEnd] = useState<Date>(new Date());
   const [notes, setNotes] = useState('');
 
-  // Réinitialise le formulaire à chaque ouverture (ajustement pendant le
-  // rendu — pas de setState dans un effet).
+  // Resets the form on every opening (adjusted during
+  // render; no setState in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
@@ -47,8 +47,8 @@ export function VelcroModal({
 
   const save = async () => {
     if (!dogId) return;
-    // Les deux heures vivent sur le jour choisi ; une fin avant le début
-    // (ex. 23 h 50 → 00 h 20) passe au lendemain.
+    // Both times live on the chosen day; an end before the start
+    // (e.g. 23:50 → 00:20) moves to the next day.
     const range = rangeOnDay(day, start, end);
     const { error } = await supabase.from('activities').insert({
       dog_id: dogId,

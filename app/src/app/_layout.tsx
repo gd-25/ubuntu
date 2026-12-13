@@ -37,7 +37,7 @@ function RootNavigator() {
   useEffect(() => {
     if (!url) return;
     createSessionFromUrl(url).catch((error) => {
-      console.warn('Échec de la connexion via le lien magique :', error);
+      console.warn('Magic-link sign-in failed:', error);
     });
   }, [url]);
 

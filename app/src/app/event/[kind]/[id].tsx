@@ -76,8 +76,8 @@ const ACTIVITY_TITLES: Record<string, string> = {
 };
 
 /**
- * Détail ÉDITABLE d'une entrée du journal (tout sauf les sessions de
- * solitude, qui ont leur propre écran). `kind` désigne la table :
+ * EDITABLE detail of a journal entry (everything except alone sessions,
+ * which have their own screen). `kind` names the table:
  * activity | night | overall.
  */
 export default function EventDetailScreen() {
@@ -90,8 +90,8 @@ export default function EventDetailScreen() {
   const [night, setNight] = useState<Night | null>(null);
   const [overall, setOverall] = useState<OverallSession | null>(null);
 
-  // Champs éditables (initialisés au chargement de la ligne).
-  /** Jour de l'événement (pour les nuits : jour du coucher). */
+  // Editable fields (initialized when the row loads).
+  /** Day of the event (for nights: the bedtime day). */
   const [day, setDay] = useState<Date>(new Date());
   const [startTime, setStartTime] = useState<Date>(new Date());
   const [endTime, setEndTime] = useState<Date>(new Date());
@@ -138,7 +138,7 @@ export default function EventDetailScreen() {
         setStartTime(new Date(row.started_at));
         setEndTime(new Date(row.ended_at));
         setNotes(row.notes ?? '');
-        // « Sur le lit » (ancien choix) se range dans « dans la chambre ».
+        // "On the bed" (old choice) goes under "in the bedroom".
         setLocation(row.location === 'on_bed' ? 'in_room' : row.location);
       } else if (kind === 'overall') {
         const { data } = await supabase
@@ -160,9 +160,9 @@ export default function EventDetailScreen() {
   const save = async () => {
     let error: { message: string } | null = null;
     if (kind === 'activity' && activity) {
-      // Tout vit sur le jour choisi ; si la fin tombe avant le début
-      // (ex. 23 h 50 → 00 h 20) elle passe au lendemain — plus jamais de
-      // 19 h 10 → 19 h 20 compté un jour plus tard.
+      // Everything lives on the chosen day; if the end falls before the start
+      // (e.g. 23:50 → 00:20) it moves to the next day; never again a
+      // 19:10 → 19:20 counted one day later.
       let at = combineDayTime(day, startTime);
       let endedAt: string | null = activity.ended_at;
       if (hasEnd) {
@@ -187,7 +187,7 @@ export default function EventDetailScreen() {
         })
         .eq('id', activity.id));
     } else if (kind === 'night' && night) {
-      // `day` = jour du coucher ; le lever passe au lendemain si besoin.
+      // `day` = bedtime day; wake-up moves to the next day if needed.
       const range = rangeOnDay(day, startTime, endTime);
       ({ error } = await supabase
         .from('nights')
@@ -250,8 +250,8 @@ export default function EventDetailScreen() {
     <ScrollView
       style={[styles.screen, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
-      // Les notes vivent en bas de la sheet : la ScrollView se rehausse
-      // avec le clavier pour garder le champ (et son curseur) visible.
+      // The notes live at the bottom of the sheet: the ScrollView moves up
+      // with the keyboard to keep the field (and its cursor) visible.
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled">
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
@@ -259,7 +259,7 @@ export default function EventDetailScreen() {
         <Text style={[styles.label, { color: colors.textSecondary }]}>CHARGEMENT…</Text>
       ) : (
         <>
-          {/* ----------------------------------------------- Date + horaires */}
+          {/* ----------------------------------------------- Date + times */}
           <DialogDate
             value={day}
             onChange={setDay}
@@ -298,7 +298,7 @@ export default function EventDetailScreen() {
             ) : null}
           </View>
 
-          {/* ------------------------------------------- Champs par type */}
+          {/* ------------------------------------------- Fields per type */}
           {activity?.kind === 'meal' ? (
             <>
               <Text style={[styles.label, { color: colors.textSecondary }]}>QUOI ?</Text>

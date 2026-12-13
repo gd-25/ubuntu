@@ -41,10 +41,10 @@ import type {
 import { useDog } from '@/lib/use-dog';
 
 /**
- * Conversation avec l'expert canin. `id` est une conversation existante ou
- * 'new' (créée par l'Edge Function au premier message). Le paramètre `ask`
- * pré-envoie une question (ex. « analyse cette session » depuis le détail
- * d'une session).
+ * Conversation with the dog expert. `id` is an existing conversation or
+ * 'new' (created by the Edge Function on the first message). The `ask` param
+ * pre-sends a question (e.g. « analyse cette session » from a session's
+ * detail screen).
  */
 export default function ChatScreen() {
   const colors = useTheme();
@@ -66,7 +66,7 @@ export default function ChatScreen() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
 
-  // Conversation existante : historique + titre.
+  // Existing conversation: history + title.
   useEffect(() => {
     if (!conversationId) return;
     (async () => {
@@ -82,7 +82,7 @@ export default function ChatScreen() {
       if (conv?.title) setTitle(conv.title);
       if (msgs) setMessages(msgs as AssistantMessage[]);
     })();
-    // Volontairement une seule fois : le fil vit ensuite en local.
+    // Only once, on purpose: the thread then lives locally.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -144,7 +144,7 @@ export default function ChatScreen() {
     [conversationId, dog, isSending, person]
   );
 
-  // Question pré-remplie (« analyse cette session »), envoyée une seule fois.
+  // Pre-filled question (« analyse cette session »), sent only once.
   useEffect(() => {
     if (!ask || autoAsked.current || !dog || conversationId) return;
     autoAsked.current = true;
@@ -181,8 +181,8 @@ export default function ChatScreen() {
     setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
   };
 
-  // FlatList inversée : données du plus récent au plus ancien, plus la bulle
-  // de streaming et le statut d'outil en tête.
+  // Inverted FlatList: data from newest to oldest, plus the streaming
+  // bubble and the tool status first.
   const listData: ListItem[] = [];
   if (statusLabel) listData.push({ type: 'status', key: 'status', label: statusLabel });
   if (draft) listData.push({ type: 'draft', key: 'draft', text: draft });
@@ -327,8 +327,8 @@ function AssistantBubble({ content }: { content: string }) {
   );
 }
 
-/** Carte de validation des entrées proposées : c'est ici (et seulement ici)
- * que les données entrent réellement dans le journal. */
+/** Validation card for proposed entries: this is where (and only where)
+ * the data actually enters the journal. */
 function ProposalCard({
   message,
   onUpdated,
@@ -425,7 +425,7 @@ function ProposalLine({ entry }: { entry: ProposalEntry }) {
   );
 }
 
-/** Valeur d'un champ modifié, lisible (les ISO deviennent des heures de Paris). */
+/** Readable value of a changed field (ISO strings become Paris times). */
 function fieldValue(value: unknown): string {
   if (value == null) return '(vide)';
   if (typeof value === 'boolean') return value ? 'oui' : 'non';
@@ -498,7 +498,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   emptyWrapper: {
-    // La liste est inversée : on remet l'état vide à l'endroit.
+    // The list is inverted: flip the empty state back upright.
     transform: [{ scaleY: -1 }],
     paddingVertical: Spacing.lg,
   },

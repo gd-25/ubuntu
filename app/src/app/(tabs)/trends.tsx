@@ -16,10 +16,10 @@ import { supabase } from '@/lib/supabase';
 import type { SessionSummary } from '@/lib/types';
 import { useDog } from '@/lib/use-dog';
 
-/** Seuil de « session réussie » pour les records à battre. */
+/** "Successful session" threshold for the records to beat. */
 const RECORD_CALM_PERCENT = 95;
 
-/** Les trois configurations de départ dont on garde un record. */
+/** The three departure setups we keep a record for. */
 type RecordKey = 'fiona' | 'greg' | 'duo';
 
 const RECORD_DEFS: { key: RecordKey; label: string; people: Participant[] }[] = [
@@ -39,7 +39,7 @@ interface SessionRecord {
   calmPercent: number;
 }
 
-/** Part de temps vocalisé d'une session, en % de sa durée. */
+/** Share of time vocalized in a session, as % of its duration. */
 function vocalPercent(summary: SessionSummary): number | null {
   if (!summary.ended_at) return null;
   const seconds =
@@ -52,7 +52,7 @@ export default function TrendsScreen() {
   const colors = useTheme();
   const { dog } = useDog();
   const [summaries, setSummaries] = useState<SessionSummary[]>([]);
-  /** Participants par session (absents de la vue session_summaries). */
+  /** Participants per session (missing from the session_summaries view). */
   const [participantsById, setParticipantsById] = useState<Record<string, Participant[]>>({});
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [isLoading, setIsLoading] = useState(true);
@@ -69,7 +69,7 @@ export default function TrendsScreen() {
       supabase.from('sessions').select('id, participants').limit(500),
     ]);
     if (summariesRes.error)
-      console.warn('Chargement des tendances impossible :', summariesRes.error.message);
+      console.warn('Could not load trends:', summariesRes.error.message);
     setSummaries((summariesRes.data as SessionSummary[] | null) ?? []);
     const byId: Record<string, Participant[]> = {};
     for (const row of (sessionsRes.data as { id: string; participants: Participant[] }[] | null) ??
@@ -83,7 +83,7 @@ export default function TrendsScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-      // Objectifs quotidiens (paramétrables dans Réglages).
+      // Daily goals (configurable in Settings).
       if (dog) fetchGoals(dog.id).then(setGoals);
     }, [load, dog])
   );
@@ -94,8 +94,8 @@ export default function TrendsScreen() {
     setIsRefreshing(false);
   }, [load]);
 
-  // Records à battre : la plus longue session à plus de 95 % de calme,
-  // pour chaque configuration de départ (Fiona seule, Greg seul, à deux).
+  // Records to beat: the longest session with over 95 % calm,
+  // for each departure setup (Fiona alone, Greg alone, together).
   const records = useMemo(() => {
     const best: Record<RecordKey, SessionRecord | null> = { fiona: null, greg: null, duo: null };
     for (const s of summaries) {
@@ -118,8 +118,8 @@ export default function TrendsScreen() {
     return best;
   }, [summaries, participantsById]);
 
-  // Minutes de solitude (sessions SOLO) par jour —
-  // les 14 derniers jours avec au moins une session.
+  // Alone minutes (SOLO sessions) per day,
+  // the last 14 days with at least one session.
   const dailySoloMinutes: ChartPoint[] = useMemo(() => {
     const byDay = new Map<string, number>();
     for (const s of summaries) {
@@ -133,14 +133,14 @@ export default function TrendsScreen() {
       .sort(([a], [b]) => a.localeCompare(b))
       .slice(-14)
       .map(([key, minutes]) => ({
-        // key = AAAA-MM-JJ → libellé JJ/MM.
+        // key = YYYY-MM-DD → label DD/MM.
         label: `${key.slice(8, 10)}/${key.slice(5, 7)}`,
         value: Math.round(minutes),
       }));
   }, [summaries]);
 
-  // Part de temps vocalisé (% de la durée de session), moyenne hebdo
-  // (8 dernières semaines avec des données).
+  // Share of time vocalized (% of session duration), weekly average
+  // (last 8 weeks with data).
   const weeklyVocal: ChartPoint[] = useMemo(() => {
     const byWeek = new Map<string, { total: number; count: number }>();
     for (const s of summaries) {
@@ -176,7 +176,7 @@ export default function TrendsScreen() {
       }));
   }, [summaries]);
 
-  // Matin (avant 12 h Paris) vs après-midi/soir : part de temps vocalisé.
+  // Morning (before 12:00 Paris) vs afternoon/evening: share of time vocalized.
   const morningVsEvening: ChartPoint[] = useMemo(() => {
     const buckets = { morning: { total: 0, count: 0 }, evening: { total: 0, count: 0 } };
     for (const s of summaries) {
@@ -198,7 +198,7 @@ export default function TrendsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      {/* Titre fixe, même composant que le Journal. */}
+      {/* Fixed title, same component as the Journal. */}
       <View style={styles.titleWrap}>
         <ScreenTitle title="STATS" />
       </View>
@@ -213,7 +213,7 @@ export default function TrendsScreen() {
         />
       ) : (
         <>
-          {/* Les records, tout en haut : la plus longue absence réussie. */}
+          {/* The records, at the very top: the longest successful absence. */}
           <Card>
             <SectionTitle>Record à battre !</SectionTitle>
             <View style={styles.recordRow}>
@@ -299,7 +299,7 @@ export default function TrendsScreen() {
   );
 }
 
-/** Une des trois boîtes « record » : qui part, combien de temps, quel jour. */
+/** One of the three "record" boxes: who leaves, how long, which day. */
 function RecordBox({
   label,
   people,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 4,
   },
-  // Deux avatars côte à côte pour « à deux » : hauteur fixe, jamais de saut.
+  // Two avatars side by side for "together": fixed height, never a jump.
   recordAvatars: {
     flexDirection: 'row',
     alignItems: 'flex-end',

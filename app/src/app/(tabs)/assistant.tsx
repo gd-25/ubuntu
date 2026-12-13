@@ -13,8 +13,8 @@ import type { AssistantConversation } from '@/lib/types';
 import { useDog } from '@/lib/use-dog';
 
 /**
- * L'EXPERT : liste des conversations avec l'assistant IA (partagées entre
- * Greg et Fiona), accès à la bibliothèque RAG et à la fiche d'Ubuntu.
+ * THE EXPERT: list of conversations with the AI assistant (shared between
+ * Greg and Fiona), access to the RAG library and Ubuntu's profile.
  */
 export default function AssistantScreen() {
   const colors = useTheme();

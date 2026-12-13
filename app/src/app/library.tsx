@@ -20,9 +20,9 @@ const STATUS_LABELS: Record<LibraryDocument['status'], string> = {
 };
 
 /**
- * Bibliothèque de l'expert : les ressources (articles, PDF en ligne) que
- * l'assistant peut citer via sa recherche sémantique. Ajout par URL — le
- * téléchargement et l'indexation se font côté serveur.
+ * The expert's library: the resources (articles, online PDFs) that
+ * the assistant can cite through its semantic search. Added by URL; the
+ * download and indexing happen server-side.
  */
 export default function LibraryScreen() {
   const colors = useTheme();

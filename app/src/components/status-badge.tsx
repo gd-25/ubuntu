@@ -14,7 +14,7 @@ const LABELS: Record<AgentDisplayStatus, string> = {
   unknown: 'INCONNU',
 };
 
-/** Badge pixel : carré de statut + label en majuscules. */
+/** Pixel badge: status square + uppercase label. */
 export function StatusBadge({ status }: { status: AgentDisplayStatus }) {
   const colors = useTheme();
   const dotColor =

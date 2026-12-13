@@ -1,6 +1,6 @@
-/* eslint-disable react-hooks/immutability, react-hooks/refs -- les lectures et
-   écritures de shared values Reanimated (.value) vivent dans des worklets de
-   geste (exécutés hors rendu) ; le React Compiler saute déjà ce composant. */
+/* eslint-disable react-hooks/immutability, react-hooks/refs -- reads and
+   writes of Reanimated shared values (.value) live in gesture worklets
+   (run outside render); the React Compiler already skips this component. */
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -27,10 +27,10 @@ import {
   type Spot,
 } from '@/lib/house';
 
-/** Même ressort sec que les avatars. */
+/** Same tight spring as the avatars. */
 const SPRING = { damping: 32, stiffness: 900, overshootClamping: true };
 
-/** Rayon (au carré) sous lequel un point est occupé par l'autre objet. */
+/** Radius (squared) below which a point is taken by the other object. */
 const OCCUPIED_R2 = 10 * 10;
 
 export type MapObjectKind = 'mat' | 'basket';
@@ -41,8 +41,8 @@ const SIZES: Record<MapObjectKind, { w: number; h: number }> = {
 };
 
 /**
- * Panier d'Ubuntu en pixel-art : corbeille ronde vue de dessus, rebord
- * bleu épais à reflets, intérieur noir ombré. 1 caractère = 1 unité carte.
+ * Ubuntu's bed in pixel art: round basket seen from above, thick
+ * glossy blue rim, shaded black inside. 1 character = 1 map unit.
  */
 const BASKET_GRID = [
   '......KKKKKKKKKK......',
@@ -112,12 +112,12 @@ export function BasketSprite({ night }: { night: boolean }) {
 }
 
 /**
- * Un objet déplaçable du plan (tapis gris, panier bleu). Toujours
- * draggable, comme les avatars, mais uniquement vers les points
- * INTÉRIEURS (jamais dehors ni sur le palier, jamais sur le tapis du
- * bureau, le lit ou le canapé), et jamais sur le point de l'autre objet.
- * Toujours SOUS les personnages (zIndex < avatars). La position est
- * contrôlée par le parent (persistance + realtime).
+ * A movable map object (gray mat, blue bed). Always
+ * draggable, like the avatars, but only to INDOOR
+ * points (never outside or on the landing, never on the office
+ * rug, the bed or the couch), and never on the other object's point.
+ * Always UNDER the characters (zIndex < avatars). The position is
+ * controlled by the parent (persistence + realtime).
  */
 export function MapObject({
   kind,
@@ -130,13 +130,13 @@ export function MapObject({
   onDropped,
 }: {
   kind: MapObjectKind;
-  /** Position courante (centre, unités carte) — contrôlée par le parent. */
+  /** Current position (center, map units), controlled by the parent. */
   pos: Spot;
-  /** Position de l'autre objet (son point reste interdit). */
+  /** Position of the other object (its point stays off-limits). */
   otherPos: Spot;
   scale: number;
   night: boolean;
-  /** Clignote (placement Overall, repositionnement du panier). */
+  /** Blinks (Overall placement, moving the bed). */
   blinking?: boolean;
   onDragChange?: (dragging: boolean) => void;
   onDropped: (x: number, y: number) => void;
@@ -148,9 +148,9 @@ export function MapObject({
   const startY = useSharedValue(0);
   const dragging = useSharedValue(false);
   const blink = useSharedValue(1);
-  // La position de l'autre objet et les callbacks passent par des shared
-  // values / refs : le geste reste STABLE entre les rendus (un Pan recréé
-  // pendant un drag ferait sauter l'objet sous le doigt).
+  // The other object's position and the callbacks go through shared
+  // values / refs: the gesture stays STABLE across renders (a Pan recreated
+  // during a drag would make the object jump under the finger).
   const otherSpot = useSharedValue<Spot>(otherPos);
   useEffect(() => {
     otherSpot.value = otherPos;
@@ -162,8 +162,8 @@ export function MapObject({
     onDragChangeRef.current = onDragChange;
   }, [onDropped, onDragChange]);
 
-  // Position contrôlée : ressort vers la valeur du parent (fetch, realtime,
-  // lâcher validé) — sauf pendant un drag local.
+  // Controlled position: spring to the parent's value (fetch, realtime,
+  // confirmed drop), except during a local drag.
   useEffect(() => {
     if (dragging.value) return;
     x.value = withSpring(pos.x, SPRING);
@@ -205,7 +205,7 @@ export function MapObject({
           y.value = Math.min(Math.max(startY.value + e.translationY / scale, h / 2), MAP_H - h / 2);
         })
         .onEnd(() => {
-          // Point intérieur libre (pas celui de l'autre objet) le plus proche.
+          // Closest free indoor point (not the other object's).
           const other = otherSpot.value;
           let best: Spot | null = null;
           let bestD = Number.MAX_VALUE;
@@ -228,8 +228,8 @@ export function MapObject({
           dragging.value = false;
           runOnJS(emitDragChange)(false);
         }),
-    // Shared values et émetteurs stables : seuls scale et la taille
-    // recréent le geste (un Pan recréé en plein drag ferait sauter l'objet).
+    // Shared values and stable emitters: only scale and size
+    // recreate the gesture (a Pan recreated mid-drag would make the object jump).
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [scale, w, h]
   );

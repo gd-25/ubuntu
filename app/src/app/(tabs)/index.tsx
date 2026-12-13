@@ -17,13 +17,13 @@ import { AvatarSprite, type AvatarSpots } from '@/components/avatar-sprite';
 import { GridDots } from '@/components/grid-dots';
 import { ActionGrid } from '@/components/home/action-grid';
 import { CuesModal } from '@/components/home/cues-modal';
-import { DodoModal } from '@/components/home/dodo-modal';
+import { NightModal } from '@/components/home/night-modal';
 import { FeedModal } from '@/components/home/feed-modal';
-import { GardeModal } from '@/components/home/garde-modal';
+import { CareModal } from '@/components/home/care-modal';
 import { OverallModal } from '@/components/home/overall-modal';
 import { SessionPanel } from '@/components/home/session-panel';
 import { SoloPicker } from '@/components/home/solo-picker';
-import { SortieModal } from '@/components/home/sortie-modal';
+import { OutingModal } from '@/components/home/outing-modal';
 import { VelcroModal } from '@/components/home/velcro-modal';
 import { HouseMap } from '@/components/house-map';
 import { MapObject, type MapObjectKind } from '@/components/map-object';
@@ -87,31 +87,31 @@ export default function HouseScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { dog, person } = useDog();
-  /** Nonce posé par la route /solo (deep link du widget) : lance une session. */
+  /** Nonce set by the /solo route (widget deep link): starts a session. */
   const { autosolo } = useLocalSearchParams<{ autosolo?: string }>();
 
-  // --- État du plan ---
+  // --- Map state ---
   const [positions, setPositions] = useState<Positions>(DEFAULT_POSITIONS);
   const [draggingAvatar, setDraggingAvatar] = useState(false);
-  /** Positions des objets déplaçables (centre, unités carte). */
+  /** Positions of movable objects (center, map units). */
   const [objectPos, setObjectPos] = useState<Record<MapObjectKind, Spot>>({
     mat: UBUNTU_MAT_SPOT,
     basket: BASKET_HOME,
   });
-  /** Objet en cours de drag (les points extérieurs sont alors masqués). */
+  /** Object being dragged (outdoor points are hidden meanwhile). */
   const [draggingObject, setDraggingObject] = useState<MapObjectKind | null>(null);
-  // Positions au repos des trois avatars (partagées entre les sprites pour
-  // qu'aucun lâcher ne retombe sur un point déjà occupé).
+  // Resting positions of the three avatars (shared between sprites so
+  // that no drop lands on an already occupied point).
   const avatarSpots = useSharedValue<AvatarSpots>({
     greg: SLOTS[DEFAULT_POSITIONS.greg].greg,
     fiona: SLOTS[DEFAULT_POSITIONS.fiona].fiona,
     ubuntu: SLOTS[DEFAULT_POSITIONS.ubuntu].ubuntu,
   });
-  /** Ubuntu est-il posé sur son tapis ? (pour ne compter que les arrivées) */
+  /** Is Ubuntu on his mat? (to count arrivals only) */
   const ubuntuOnMatRef = useRef(false);
   const [mapLayout, setMapLayout] = useState({ w: 0, h: 0 });
 
-  // --- État live (agent, session, balade) ---
+  // --- Live state (agent, session, walk) ---
   const [lastHeartbeat, setLastHeartbeat] = useState<AgentHeartbeat | null>(null);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
   const [sessionEpisodes, setSessionEpisodes] = useState<VocalEpisode[]>([]);
@@ -121,40 +121,40 @@ export default function HouseScreen() {
   // --- UI ---
   const [toast, setToast] = useState<string | null>(null);
   const [feedOpen, setFeedOpen] = useState(false);
-  const [sortieOpen, setSortieOpen] = useState(false);
-  const [dodoOpen, setDodoOpen] = useState(false);
-  /** Incrémenté à chaque ouverture fraîche de Dodo (reset du formulaire). */
-  const [dodoOpenId, setDodoOpenId] = useState(0);
-  /** Repositionnement du panier depuis Dodo : la modale se rouvre au drop. */
+  const [outingOpen, setOutingOpen] = useState(false);
+  const [nightOpen, setNightOpen] = useState(false);
+  /** Incremented on each fresh opening of Dodo (form reset). */
+  const [nightOpenId, setNightOpenId] = useState(0);
+  /** Moving the bed from Dodo: the modal reopens on drop. */
   const [basketPlacing, setBasketPlacing] = useState(false);
   const [cuesOpen, setCuesOpen] = useState(false);
-  const [gardeOpen, setGardeOpen] = useState(false);
+  const [careOpen, setCareOpen] = useState(false);
   const [velcroOpen, setVelcroOpen] = useState(false);
   const [overallOpen, setOverallOpen] = useState(false);
-  /** Mini-picker d'état au départ, affiché juste après le lancement SOLO. */
+  /** Departure-state mini-picker, shown right after the SOLO start. */
   const [soloPickerFor, setSoloPickerFor] = useState<string | null>(null);
-  /** Compteurs du jour pour les objectifs (faux signaux 10/j, Overall 1/j,
-      minutes de solitude 15 min/j). */
+  /** Today's counters for the goals (fake cues 10/d, Overall 1/d,
+      alone minutes 15 min/d). */
   const [todayCues, setTodayCues] = useState(0);
   const [todayOveralls, setTodayOveralls] = useState(0);
   const [todaySoloMinutes, setTodaySoloMinutes] = useState(0);
-  /** Objectifs quotidiens (paramétrables dans Réglages). */
+  /** Daily goals (configurable in Settings). */
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
-  /** Palier suggéré pour la prochaine session (dérivé des 3 dernières). */
+  /** Suggested level for the next session (derived from the last 3). */
   const [suggestedTarget, setSuggestedTarget] = useState<number | null>(null);
   const [recap, setRecap] = useState<SessionSummary | null>(null);
-  /** Exercice / subie de la session tout juste terminée (modale RÉCAP). */
+  /** Exercise / unavoidable for the session that just ended (RECAP modal). */
   const [recapExercise, setRecapExercise] = useState(true);
   const [lastQuickLog, setLastQuickLog] = useState<string | null>(null);
-  /** Incrémenté à chaque fetch de l'accueil (resync du widget iOS). */
+  /** Incremented on each home fetch (iOS widget resync). */
   const [fetchTick, setFetchTick] = useState(0);
-  /** Incrémenté à chaque retour de l'app au premier plan : déclenche un
-      refetch ET la recréation du canal realtime (la websocket meurt en
-      arrière-plan sans erreur — le badge caméra restait « déconnecté »
-      jusqu'à un aller-retour dans les Réglages). */
+  /** Incremented each time the app returns to the foreground: triggers a
+      refetch AND recreates the realtime channel (the websocket dies in the
+      background without an error; the camera badge stayed "disconnected"
+      until a round trip through Settings). */
   const [wakeTick, setWakeTick] = useState(0);
 
-  // Refs pour les callbacks async (évite les fermetures obsolètes).
+  // Refs for async callbacks (avoids stale closures).
   const positionsRef = useRef(positions);
   const objectPosRef = useRef(objectPos);
   const activeSessionRef = useRef(activeSession);
@@ -173,30 +173,30 @@ export default function HouseScreen() {
     return () => clearInterval(interval);
   }, []);
 
-  // Toast auto-masqué.
+  // Auto-hiding toast.
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3000);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // --------------------------------------------------------- Widget iOS
-  // Config des boutons du widget (dog_id + URL + secret de l'edge
-  // function) dès que le chien est connu ; l'état de session, lui, part
-  // via syncWidget plus bas.
+  // --------------------------------------------------------- iOS widget
+  // Widget button config (dog_id + URL + edge function secret)
+  // as soon as the dog is known; the session state is sent
+  // via syncWidget below.
   useEffect(() => {
     if (dog) syncWidgetConfig(dog.id);
   }, [dog]);
 
   // ---------------------------------------------------- Localisation
-  // Le geofencing ne prévient qu'aux franchissements : on remesure au
-  // lancement et à chaque retour au premier plan (wakeTick).
+  // Geofencing only reports crossings: measure again at
+  // launch and each time the app returns to the foreground (wakeTick).
   useEffect(() => {
     if (!dog) return;
     syncTrackingContext(dog.id, person).then(() => checkPositionNow());
   }, [dog, person, wakeTick]);
 
-  // ------------------------------------------------------------- Chargement
+  // ------------------------------------------------------------- Loading
 
   const fetchAll = useCallback(async () => {
     if (!dog) return null;
@@ -272,9 +272,9 @@ export default function HouseScreen() {
     const nextPositions = { ...DEFAULT_POSITIONS };
     for (const row of positionRows) nextPositions[row.person] = row.space;
 
-    // Objets : ne JAMAIS retomber sur les positions par défaut sur une
-    // erreur réseau (le tapis/panier se téléporterait chez lui) — on ne
-    // remplace l'état que si la requête a vraiment répondu.
+    // Objects: NEVER fall back to the default positions on a
+    // network error (the mat/bed would teleport back home); only
+    // replace the state if the request really answered.
     let nextObjects: Record<MapObjectKind, Spot> | null = null;
     if (!objectRes.error) {
       nextObjects = { mat: UBUNTU_MAT_SPOT, basket: BASKET_HOME };
@@ -283,7 +283,7 @@ export default function HouseScreen() {
       }
     }
 
-    // Minutes de solitude cumulées aujourd'hui (sessions en cours comprises).
+    // Alone minutes accumulated today (running sessions included).
     const nowMs = Date.now();
     const soloSeconds = ((soloRes.data as { started_at: string; ended_at: string | null }[] | null) ?? [])
       .reduce((sum, s) => {
@@ -333,8 +333,8 @@ export default function HouseScreen() {
     }, [fetchAll, applySnapshot])
   );
 
-  // Retour au premier plan : refetch immédiat (le focus effect ne se
-  // déclenche pas quand l'app revient d'arrière-plan sur le même écran).
+  // Back to the foreground: immediate refetch (the focus effect does not
+  // fire when the app returns from the background on the same screen).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') setWakeTick((tick) => tick + 1);
@@ -353,9 +353,9 @@ export default function HouseScreen() {
     };
   }, [wakeTick, fetchAll, applySnapshot]);
 
-  // Filet de sécurité pendant que l'écran est ouvert : si le canal realtime
-  // meurt en silence, le badge caméra et la frise restent justes quand même
-  // (dernier heartbeat + épisodes de la session en cours toutes les 30 s).
+  // Safety net while the screen is open: if the realtime channel
+  // dies silently, the camera badge and the timeline stay correct anyway
+  // (last heartbeat + episodes of the running session every 30 s).
   useEffect(() => {
     if (!dog) return;
     const interval = setInterval(async () => {
@@ -384,12 +384,12 @@ export default function HouseScreen() {
 
   useEffect(() => {
     if (!dog) return;
-    // Nom de canal UNIQUE par montage : lors d'un remount (deep link /solo,
-    // navigation), l'ancien canal du même nom peut être encore abonné et
-    // Supabase refuse d'y rattacher des callbacks (« after subscribe() »).
-    // `wakeTick` en dépendance : au retour au premier plan, la websocket
-    // d'arrière-plan est souvent morte sans erreur — on repart d'un canal
-    // neuf plutôt que d'espérer une reconnexion silencieuse.
+    // UNIQUE channel name per mount: on a remount (/solo deep link,
+    // navigation), the old channel with the same name can still be subscribed and
+    // Supabase refuses to attach callbacks to it ("after subscribe()").
+    // `wakeTick` as a dependency: when back in the foreground, the background
+    // websocket is often dead without an error; start from a fresh
+    // channel rather than hoping for a silent reconnection.
     const channel = supabase
       .channel(`house-${dog.id}-${wakeTick}-${Date.now().toString(36)}`)
       .on(
@@ -400,8 +400,8 @@ export default function HouseScreen() {
           if (!row?.person) return;
           setPositions((prev) => {
             if (prev[row.person] === row.space) return prev;
-            // Déplacé depuis l'autre téléphone : l'avatar repart sur
-            // l'ancrage de zone, donc Ubuntu n'est plus sur son tapis.
+            // Moved from the other phone: the avatar goes back to
+            // the zone anchor, so Ubuntu is no longer on his mat.
             if (row.person === 'ubuntu') ubuntuOnMatRef.current = false;
             return { ...prev, [row.person]: row.space };
           });
@@ -446,7 +446,7 @@ export default function HouseScreen() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'sessions', filter: `dog_id=eq.${dog.id}` },
         (payload) => {
-          // Session ouverte/fermée depuis l'autre téléphone → resynchronise.
+          // Session opened/closed from the other phone → resync.
           const session = payload.new as Session;
           if (!session?.id) return;
           if (session.ended_at === null) {
@@ -474,19 +474,19 @@ export default function HouseScreen() {
         { dog_id: dog.id, person, space, updated_at: new Date().toISOString() },
         { onConflict: 'dog_id,person' }
       );
-      if (error) console.warn('Sync de la position impossible :', error.message);
+      if (error) console.warn('Could not sync the position:', error.message);
     },
     [dog]
   );
 
-  /** Ubuntu vient d'arriver sur son tapis : on trace la visite. */
+  /** Ubuntu just arrived on his mat: record the visit. */
   const logMatVisit = useCallback(async () => {
     if (!dog) return;
     const { error } = await supabase
       .from('activities')
       .insert({ dog_id: dog.id, kind: 'mat', at: new Date().toISOString() });
     if (error) {
-      console.warn('Visite du tapis non enregistrée :', error.message);
+      console.warn('Mat visit not saved:', error.message);
       return;
     }
     showToast('🐾 TAPIS ! VISITE NOTÉE');
@@ -535,8 +535,8 @@ export default function HouseScreen() {
     showToast(`🏠 RETOUR DE BALADE (${formatDuration(secondsSince(walk.at))})`);
   }, [dog, showToast]);
 
-  // Une session lancée est TOUJOURS une vraie session « seul » : on ne
-  // déduit plus semi-seul/seul de la position des avatars.
+  // A started session is ALWAYS a real "alone" session: semi-alone/alone
+  // is no longer inferred from the avatar positions.
   const startSession = useCallback(async () => {
     if (!dog || activeSessionRef.current) return;
     const { data, error } = await supabase
@@ -548,8 +548,8 @@ export default function HouseScreen() {
         solitude_type: 'away',
         departure_type: departureTypeOf(positionsRef.current),
         is_exercise: true,
-        // Le palier suggéré part comme objectif par défaut ; le SoloPicker
-        // permet d'en choisir un autre dans la foulée.
+        // The suggested level is sent as the default goal; the SoloPicker
+        // lets you pick another one right after.
         target_minutes: suggestedTargetRef.current,
       })
       .select()
@@ -562,12 +562,12 @@ export default function HouseScreen() {
     setActiveSession(session);
     setSessionEpisodes([]);
     setRecap(null);
-    // L'état d'Ubuntu au départ se capture au moment T, en un seul tap.
+    // Ubuntu's state at departure is captured at time T, in a single tap.
     setSoloPickerFor(session.id);
     showToast('🔴 SESSION : UBUNTU SEUL À LA MAISON');
   }, [dog, showToast]);
 
-  /** Bouton SOLO : lancement instantané, confirmation haptique immédiate. */
+  /** SOLO button: instant start, immediate haptic confirmation. */
   const startSolo = useCallback(() => {
     if (activeSessionRef.current) {
       showToast('⚠️ UNE SESSION EST DÉJÀ EN COURS');
@@ -577,8 +577,8 @@ export default function HouseScreen() {
     startSession();
   }, [startSession, showToast]);
 
-  // Tap sur le widget (aucune session en cours) : le deep link /solo pose
-  // un nonce — on lance une session dès que le chien est chargé.
+  // Tap on the widget (no session running): the /solo deep link sets
+  // a nonce; a session starts as soon as the dog is loaded.
   const handledAutosoloRef = useRef<string | null>(null);
   useEffect(() => {
     if (!autosolo || !dog || handledAutosoloRef.current === autosolo) return;
@@ -586,24 +586,24 @@ export default function HouseScreen() {
     startSolo();
   }, [autosolo, dog, startSolo]);
 
-  // L'état du widget (écran verrouillé) suit la session en cours, les
-  // minutes solo du jour et l'objectif. `fetchTick` force une resync après
-  // CHAQUE fetch de l'accueil : sans lui, une session démarrée depuis le
-  // widget puis supprimée ailleurs laisse le widget bloqué « en session »
-  // (null → null, aucune dépendance ne change).
+  // The widget state (lock screen) follows the running session, today's
+  // solo minutes and the goal. `fetchTick` forces a resync after
+  // EVERY home fetch: without it, a session started from the
+  // widget then deleted elsewhere leaves the widget stuck "in session"
+  // (null → null, no dependency changes).
   useEffect(() => {
     syncWidget({
       sessionStartedAt: activeSession?.started_at ?? null,
       soloMinutes: todaySoloMinutes,
       soloGoal: goals.soloMinutes,
     });
-    // Même occasion : la suggestion de session du jour se recalcule avec
-    // les minutes fraîches (elle s'annule dès l'objectif atteint).
+    // Same moment: today's session suggestion is recomputed with
+    // the fresh minutes (it is cancelled once the goal is reached).
     refreshSoloNudge({ soloMinutes: todaySoloMinutes, goalMinutes: goals.soloMinutes });
   }, [activeSession?.started_at, todaySoloMinutes, goals.soloMinutes, fetchTick]);
 
-  /** Mini-picker post-SOLO, question 1 : état d'Ubuntu au moment du départ.
-      Le panneau reste ouvert pour la question 2 (il se ferme tout seul). */
+  /** Post-SOLO mini-picker, question 1: Ubuntu's state at departure.
+      The panel stays open for question 2 (it closes by itself). */
   const pickDepartureState = useCallback(
     async (state: DepartureState) => {
       const sessionId = soloPickerFor;
@@ -616,19 +616,19 @@ export default function HouseScreen() {
         .from('sessions')
         .update({ departure_state: state })
         .eq('id', sessionId);
-      if (error) console.warn("État au départ non enregistré :", error.message);
+      if (error) console.warn('Departure state not saved:', error.message);
     },
     [soloPickerFor]
   );
 
-  /** Mini-picker post-SOLO, question 3 : qui participe à l'exercice
-      (un décoché n'était pas dans l'appartement du tout). */
+  /** Post-SOLO mini-picker, question 3: who takes part in the exercise
+      (an unchecked person was not in the apartment at all). */
   const pickParticipants = useCallback(
     async (participants: ('greg' | 'fiona')[]) => {
       const sessionId = soloPickerFor;
       if (!sessionId) return;
       Haptics.selectionAsync();
-      // Un participant décoché n'a pas de localisation : on la remet à null.
+      // An unchecked participant has no location: reset it to null.
       const patch = {
         participants,
         ...(participants.includes('greg') ? {} : { greg_location: null }),
@@ -638,15 +638,15 @@ export default function HouseScreen() {
         prev && prev.id === sessionId ? { ...prev, ...patch } : prev
       );
       const { error } = await supabase.from('sessions').update(patch).eq('id', sessionId);
-      if (error) console.warn('Participants non enregistrés :', error.message);
+      if (error) console.warn('Participants not saved:', error.message);
     },
     [soloPickerFor]
   );
 
-  /** Mini-picker post-SOLO : où sera CE participant pendant la session
-      (une ligne par participant — Fiona peut être dans le couloir pendant
-      que Greg est en bas). Déplace aussi SON avatar sur le plan :
-      couloir → palier (en bas), en bas / dehors → sentier (en haut). */
+  /** Post-SOLO mini-picker: where THIS participant will be during the session
+      (one row per participant; Fiona can be in the hallway while
+      Greg is downstairs). Also moves THEIR avatar on the map:
+      hallway → landing (bottom), downstairs / outside → path (top). */
   const pickHumanLocation = useCallback(
     async (who: 'greg' | 'fiona', location: HumanLocation) => {
       const sessionId = soloPickerFor;
@@ -662,15 +662,15 @@ export default function HouseScreen() {
         .from('sessions')
         .update({ [`${who}_location`]: location })
         .eq('id', sessionId);
-      if (error) console.warn('Position humaine non enregistrée :', error.message);
+      if (error) console.warn('Human location not saved:', error.message);
     },
     [soloPickerFor, persistPosition]
   );
 
   /**
-   * TERMINER, immédiat : haptic + panneau fermé tout de suite, la clôture
-   * (edge function + récap) se fait en arrière-plan. Les humains gardent
-   * leur position — on ne replace plus personne.
+   * FINISH, immediate: haptic + panel closed right away, closing
+   * (edge function + recap) happens in the background. The humans keep
+   * their position; nobody is moved anymore.
    */
   const stopSession = useCallback(() => {
     const session = activeSessionRef.current;
@@ -686,13 +686,13 @@ export default function HouseScreen() {
         body: { session_id: session.id },
       });
       if (error) {
-        // La clôture a échoué : on restaure le panneau pour réessayer.
+        // Closing failed: restore the panel to retry.
         setActiveSession(session);
         showToast('⚠️ CLÔTURE IMPOSSIBLE — RÉESSAYEZ');
         return;
       }
-      // Récap systématique : c'est là que se pose la question exercice /
-      // absence subie (les chips ont quitté le panneau live).
+      // Recap every time: this is where the exercise / unavoidable absence
+      // question is asked (the chips left the live panel).
       const { data: summary } = await supabase
         .from('session_summaries')
         .select('*')
@@ -703,7 +703,7 @@ export default function HouseScreen() {
     })();
   }, [showToast]);
 
-  /** Exercice / absence subie, depuis la modale RÉCAP (optimiste). */
+  /** Exercise / unavoidable absence, from the RECAP modal (optimistic). */
   const setRecapExerciseChoice = useCallback(
     async (isExercise: boolean) => {
       const summary = recap;
@@ -714,12 +714,12 @@ export default function HouseScreen() {
         .from('sessions')
         .update({ is_exercise: isExercise })
         .eq('id', summary.session_id);
-      if (error) console.warn('Toggle exercice non enregistré :', error.message);
+      if (error) console.warn('Exercise toggle not saved:', error.message);
     },
     [recap, recapExercise]
   );
 
-  /** Objectif de durée choisi dans le SoloPicker (le palier visé). */
+  /** Target duration chosen in the SoloPicker (the level aimed for). */
   const pickTargetMinutes = useCallback(
     async (minutes: number) => {
       const sessionId = soloPickerFor;
@@ -732,24 +732,24 @@ export default function HouseScreen() {
         .from('sessions')
         .update({ target_minutes: minutes })
         .eq('id', sessionId);
-      if (error) console.warn('Objectif de durée non enregistré :', error.message);
+      if (error) console.warn('Target duration not saved:', error.message);
     },
     [soloPickerFor]
   );
 
   /**
-   * Un avatar vient d'être lâché dans une zone. Le plan ne fait plus que
-   * décrire où tout le monde est (et démarrer/terminer une balade quand
-   * Ubuntu sort) : les sessions de solitude se lancent UNIQUEMENT depuis
-   * le bouton SOLO ou le widget.
+   * An avatar was just dropped in a zone. The map now only
+   * describes where everyone is (and starts/ends a walk when
+   * Ubuntu goes out): alone sessions start ONLY from
+   * the SOLO button or the widget.
    */
   const handleDrop = useCallback(
     (person: Person, space: Space, x: number, y: number) => {
-      // Gros haptique à CHAQUE lâcher (les petits accompagnent le drag).
+      // Strong haptic on EVERY drop (light ones accompany the drag).
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-      // Tapis d'Ubuntu : chaque ARRIVÉE sur le tapis compte une visite
-      // (pas les re-lâchers dessus, ni les autres avatars) — où que le
-      // tapis soit posé sur le plan.
+      // Ubuntu's mat: every ARRIVAL on the mat counts as a visit
+      // (not re-drops on it, nor other avatars), wherever the
+      // mat is placed on the map.
       if (person === 'ubuntu') {
         const onMat = isOnUbuntuMat(x, y, objectPosRef.current.mat);
         if (onMat && !ubuntuOnMatRef.current) logMatVisit();
@@ -772,11 +772,11 @@ export default function HouseScreen() {
     if (space) Haptics.selectionAsync();
   }, []);
 
-  // ------------------------------------------- Objets déplaçables du plan
+  // ------------------------------------------- Movable map objects
 
-  /** Lâcher du tapis ou du panier : position persistée + suites de flux
-      (modale Overall après placement du tapis, réouverture de Dodo après
-      repositionnement du panier). */
+  /** Dropping the mat or the bed: position persisted + follow-up flows
+      (Overall modal after placing the mat, Dodo reopening after
+      moving the bed). */
   const handleObjectDropped = useCallback(
     (object: MapObjectKind, x: number, y: number) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -789,36 +789,36 @@ export default function HouseScreen() {
             { onConflict: 'dog_id,object' }
           )
           .then(({ error }) => {
-            if (error) console.warn("Sync de l'objet impossible :", error.message);
+            if (error) console.warn('Could not sync the object:', error.message);
           });
       }
       if (object === 'basket' && basketPlacing) {
         setBasketPlacing(false);
-        setDodoOpen(true);
+        setNightOpen(true);
       }
     },
     [dog, basketPlacing]
   );
 
-  // ------------------------------------------- Repositionnement du panier
+  // ------------------------------------------- Moving the bed
 
-  /** Depuis Dodo : fermer la modale, faire clignoter le panier ; elle se
-      rouvrira (état conservé) au lâcher. */
+  /** From Dodo: close the modal, make the bed blink; it will
+      reopen (state kept) on drop. */
   const startBasketPlacing = useCallback(() => {
     Haptics.selectionAsync();
-    setDodoOpen(false);
+    setNightOpen(false);
     setBasketPlacing(true);
   }, []);
 
   const cancelBasketPlacing = useCallback(() => {
     setBasketPlacing(false);
-    setDodoOpen(true);
+    setNightOpen(true);
   }, []);
 
-  /** Bouton DODO : ouverture fraîche (formulaire réinitialisé). */
-  const openDodo = useCallback(() => {
-    setDodoOpenId((n) => n + 1);
-    setDodoOpen(true);
+  /** DODO button: fresh opening (form reset). */
+  const openNight = useCallback(() => {
+    setNightOpenId((n) => n + 1);
+    setNightOpen(true);
   }, []);
 
   const logManualWhine = useCallback(async () => {
@@ -857,7 +857,7 @@ export default function HouseScreen() {
     [dog]
   );
 
-  // ------------------------------------------------------------- Dérivés
+  // ------------------------------------------------------------- Derived
 
   const agentStatus: AgentDisplayStatus = useMemo(() => {
     if (!lastHeartbeat) return 'unknown';
@@ -865,18 +865,18 @@ export default function HouseScreen() {
     return lastHeartbeat.status;
   }, [lastHeartbeat, now]);
 
-  // Échelle carte → écran : la carte remplit l'espace disponible sans déformation.
+  // Map → screen scale: the map fills the available space without distortion.
   const scale =
     mapLayout.w > 0 && mapLayout.h > 0
       ? Math.min(mapLayout.w / MAP_W, mapLayout.h / MAP_H)
       : 0;
   const mapHeight = MAP_H * scale;
 
-  // Les panneaux et dialogues s'affichent tous en haut, dans l'espace vert
-  // au-dessus des arbres (sous le badge caméra).
+  // Panels and dialogs all show at the top, in the green space
+  // above the trees (under the camera badge).
   const panelTop = insets.top + 40;
 
-  // ------------------------------------------------------------- Rendu
+  // ------------------------------------------------------------- Render
 
   return (
     <View style={[styles.screen, { backgroundColor: scheme === 'dark' ? '#38583A' : '#78C050' }]}>
@@ -889,8 +889,8 @@ export default function HouseScreen() {
           <View style={{ width: MAP_W * scale, height: mapHeight, alignSelf: 'center' }}>
             <HouseMap night={scheme === 'dark'} />
 
-            {/* Points aimantés pendant un drag : tous pour un avatar,
-                intérieur autorisé seulement pour le tapis et le panier */}
+            {/* Snap points during a drag: all of them for an avatar,
+                indoor allowed only for the mat and the bed */}
             {draggingAvatar || draggingObject ? (
               <GridDots
                 night={scheme === 'dark'}
@@ -898,8 +898,8 @@ export default function HouseScreen() {
               />
             ) : null}
 
-            {/* Objets déplaçables (toujours sous les personnages) : le
-                tapis d'Ubuntu et son panier bleu */}
+            {/* Movable objects (always under the characters): Ubuntu's
+                mat and his blue bed */}
             <MapObject
               kind="mat"
               pos={objectPos.mat}
@@ -939,7 +939,7 @@ export default function HouseScreen() {
               />
             ))}
 
-            {/* Badge balade en cours */}
+            {/* Walk-in-progress badge */}
             {activeWalk ? (
               <View
                 style={[
@@ -956,15 +956,15 @@ export default function HouseScreen() {
         ) : null}
       </View>
 
-      {/* Statut de la caméra, en haut à droite de l'écran */}
+      {/* Camera status, top right of the screen */}
       <View
         pointerEvents="none"
         style={[styles.cameraBadge, { top: insets.top + 6, right: Spacing.md }]}>
         <StatusBadge status={agentStatus} />
       </View>
 
-      {/* Toast rétro — au niveau du badge caméra, au-dessus des panneaux
-          (le mini-picker d'état au départ vit juste en dessous) */}
+      {/* Retro toast, level with the camera badge, above the panels
+          (the departure-state mini-picker sits right below) */}
       {toast ? (
         <Animated.View
           entering={SlideInUp.duration(220)}
@@ -977,19 +977,19 @@ export default function HouseScreen() {
         </Animated.View>
       ) : null}
 
-      {/* L'outil de travail : les 8 actions, dans l'espace vert
-          (masqué quand un panneau occupe le haut de l'écran) */}
+      {/* The work tool: the 8 actions, in the green space
+          (hidden when a panel takes the top of the screen) */}
       {!activeSession && !soloPickerFor && !basketPlacing ? (
         <View style={[styles.actionsWrap, { top: panelTop }]}>
           <ActionGrid
             onSolo={startSolo}
             onFeed={() => setFeedOpen(true)}
-            onSortie={() => setSortieOpen(true)}
-            onDodo={openDodo}
+            onOuting={() => setOutingOpen(true)}
+            onNight={openNight}
             onVelcro={() => setVelcroOpen(true)}
             onCues={() => setCuesOpen(true)}
             onOverall={() => setOverallOpen(true)}
-            onGarde={() => setGardeOpen(true)}
+            onCare={() => setCareOpen(true)}
             todayCues={todayCues}
             todayOveralls={todayOveralls}
             todaySoloMinutes={todaySoloMinutes}
@@ -998,7 +998,7 @@ export default function HouseScreen() {
         </View>
       ) : null}
 
-      {/* Repositionnement du panier (depuis Dodo) : consigne + annulation */}
+      {/* Moving the bed (from Dodo): instruction + cancel */}
       {basketPlacing ? (
         <Animated.View
           entering={SlideInUp.duration(240)}
@@ -1021,8 +1021,8 @@ export default function HouseScreen() {
         </Animated.View>
       ) : null}
 
-      {/* Mini-picker d'état au départ (un seul tap, juste après SOLO) —
-          descendu pour laisser la place au toast au niveau du badge */}
+      {/* Departure-state mini-picker (a single tap, right after SOLO),
+          moved down to make room for the toast at badge level */}
       {soloPickerFor ? (
         <SoloPicker
           top={panelTop + 22}
@@ -1035,8 +1035,8 @@ export default function HouseScreen() {
         />
       ) : null}
 
-      {/* Panneau session en cours (boîte de dialogue Pokémon, en haut) —
-          laisse la place au mini-picker d'état au départ juste après SOLO */}
+      {/* Running session panel (Pokémon dialog box, at the top),
+          makes room for the departure-state mini-picker right after SOLO */}
       {activeSession && !soloPickerFor ? (
         <SessionPanel
           session={activeSession}
@@ -1053,7 +1053,7 @@ export default function HouseScreen() {
         />
       ) : null}
 
-      {/* Les modales des actions du quotidien */}
+      {/* The modals for everyday actions */}
       <FeedModal
         visible={feedOpen}
         topOffset={panelTop}
@@ -1061,21 +1061,21 @@ export default function HouseScreen() {
         onClose={() => setFeedOpen(false)}
         onSaved={showToast}
       />
-      <SortieModal
-        visible={sortieOpen}
+      <OutingModal
+        visible={outingOpen}
         topOffset={panelTop}
         dogId={dog?.id ?? null}
-        onClose={() => setSortieOpen(false)}
+        onClose={() => setOutingOpen(false)}
         onSaved={showToast}
       />
-      <DodoModal
-        visible={dodoOpen}
-        openId={dodoOpenId}
+      <NightModal
+        visible={nightOpen}
+        openId={nightOpenId}
         topOffset={panelTop}
         dogId={dog?.id ?? null}
         basketPos={objectPos.basket}
         onRepositionBasket={startBasketPlacing}
-        onClose={() => setDodoOpen(false)}
+        onClose={() => setNightOpen(false)}
         onSaved={showToast}
       />
       <CuesModal
@@ -1102,11 +1102,11 @@ export default function HouseScreen() {
           showToast(message);
         }}
       />
-      <GardeModal
-        visible={gardeOpen}
+      <CareModal
+        visible={careOpen}
         topOffset={panelTop}
         dogId={dog?.id ?? null}
-        onClose={() => setGardeOpen(false)}
+        onClose={() => setCareOpen(false)}
         onSaved={showToast}
       />
       <VelcroModal
@@ -1116,12 +1116,12 @@ export default function HouseScreen() {
         onClose={() => setVelcroOpen(false)}
         onSaved={showToast}
       />
-      {/* Récap de fin de session */}
+      {/* End-of-session recap */}
       <Modal visible={!!recap} transparent animationType="fade" onRequestClose={() => setRecap(null)}>
         <View style={[styles.modalBackdrop, { paddingTop: panelTop }]}>
           {recap ? (
-            // Pas d'entering Reanimated dans une Modal native (peut rester
-            // bloqué invisible) — le fade de la Modal suffit.
+            // No Reanimated entering inside a native Modal (it can stay
+            // stuck invisible); the Modal's fade is enough.
             <View
               style={[
                 styles.dialog,
@@ -1146,9 +1146,9 @@ export default function HouseScreen() {
               <RecapRow label="TEMPS VOCALISÉ" value={formatDuration(recap.total_vocal_seconds)} />
               <RecapRow label="ÉPISODES" value={String(recap.episode_count)} />
               <RecapRow label="CALME" value={`${Math.round(recap.calm_percent)} %`} />
-              {/* Exercice d'entraînement ou absence subie (courses…) ? La
-                  question se pose une fois la session finie — les absences
-                  subies sont filtrables dans les stats. */}
+              {/* Training exercise or unavoidable absence (errands…)? The
+                  question is asked once the session is over; unavoidable
+                  absences can be filtered out of the stats. */}
               <View style={styles.exerciseRow}>
                 <Pressable
                   onPress={() => setRecapExerciseChoice(true)}
@@ -1223,8 +1223,8 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
-  // Carte ancrée en bas : le couloir extérieur touche la tab bar, l'éventuel
-  // surplus part dans l'herbe du haut (fond vert assorti).
+  // Map anchored at the bottom: the outer hallway touches the tab bar, any
+  // extra goes into the grass at the top (matching green background).
   mapWrapper: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -1258,7 +1258,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     textAlign: 'center',
   },
-  // L'outil de travail (SOLO + 6 boutons), dans l'espace vert.
+  // The work tool (SOLO + 6 buttons), in the green space.
   actionsWrap: {
     position: 'absolute',
     left: Spacing.md,
@@ -1300,7 +1300,7 @@ const styles = StyleSheet.create({
   exerciseChipText: {
     fontSize: 7,
   },
-  // Dialogues alignés en haut (dans l'espace vert au-dessus des arbres).
+  // Dialogs aligned at the top (in the green space above the trees).
   modalBackdrop: {
     flex: 1,
     backgroundColor: '#00000066',

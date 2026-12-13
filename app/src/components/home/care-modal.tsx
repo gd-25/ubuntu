@@ -18,8 +18,8 @@ const DURATIONS = [
   { minutes: 480, label: 'JOUR' },
 ] as const;
 
-/** Garde : Ubuntu est gardé par quelqu'un (nom + durée). */
-export function GardeModal({
+/** Dog-sitting: someone looks after Ubuntu (name + duration). */
+export function CareModal({
   visible,
   topOffset,
   dogId,
@@ -38,8 +38,8 @@ export function GardeModal({
   const [minutes, setMinutes] = useState<number>(120);
   const [notes, setNotes] = useState('');
 
-  // Réinitialise le formulaire à chaque ouverture (ajustement pendant le
-  // rendu — pas de setState dans un effet).
+  // Resets the form on every opening (adjusted during
+  // render; no setState in an effect).
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);

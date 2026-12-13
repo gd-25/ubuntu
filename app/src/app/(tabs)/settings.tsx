@@ -35,7 +35,7 @@ export default function SettingsScreen() {
   const [isSavingName, setIsSavingName] = useState(false);
   const [pushToken, setPushToken] = useState<string | null>(null);
   const [isRegisteringPush, setIsRegisteringPush] = useState(false);
-  /** Suivi de position : activé ? et où on se trouve (null = inconnu). */
+  /** Location tracking: enabled? and where we are (null = unknown). */
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [atHome, setAtHome] = useState<boolean | null>(null);
   const [isTogglingLocation, setIsTogglingLocation] = useState(false);
@@ -46,7 +46,7 @@ export default function SettingsScreen() {
   const [improvements, setImprovements] = useState<AppImprovement[]>([]);
   const [improvementText, setImprovementText] = useState('');
   const [isSavingImprovement, setIsSavingImprovement] = useState(false);
-  /** Objectifs quotidiens, édités en texte (validés à l'enregistrement). */
+  /** Daily goals, edited as text (validated on save). */
   const [goalInputs, setGoalInputs] = useState({
     cues: String(DEFAULT_GOALS.cues),
     overalls: String(DEFAULT_GOALS.overalls),
@@ -70,7 +70,7 @@ export default function SettingsScreen() {
       .eq('dog_id', dog.id)
       .order('at', { ascending: false })
       .limit(1);
-    if (error) console.warn('Chargement du dernier signal impossible :', error.message);
+    if (error) console.warn('Could not load the last heartbeat:', error.message);
     return (data?.[0] as AgentHeartbeat | undefined) ?? null;
   }, [dog]);
 
@@ -88,8 +88,8 @@ export default function SettingsScreen() {
     setLastHeartbeat(await fetchHeartbeat());
   }, [fetchHeartbeat]);
 
-  // État du suivi de position (stocké sur l'appareil) — relu à chaque
-  // affichage de l'écran, avec une mesure fraîche si le suivi est actif.
+  // Location tracking state (stored on the device), read again each time
+  // the screen shows, with a fresh measurement if tracking is on.
   useFocusEffect(
     useCallback(() => {
       let ignore = false;
@@ -134,7 +134,7 @@ export default function SettingsScreen() {
     }
   };
 
-  // Particularités de session (liste par chien).
+  // Session particulars (list per dog).
   useEffect(() => {
     if (!dog) return;
     let ignore = false;
@@ -144,7 +144,7 @@ export default function SettingsScreen() {
       .eq('dog_id', dog.id)
       .order('created_at', { ascending: true })
       .then(({ data, error }) => {
-        if (error) console.warn('Chargement des particularités impossible :', error.message);
+        if (error) console.warn('Could not load session particulars:', error.message);
         if (!ignore) setTags((data as Tag[] | null) ?? []);
       });
     return () => {
@@ -152,7 +152,7 @@ export default function SettingsScreen() {
     };
   }, [dog]);
 
-  // Objectifs quotidiens (table dog_goals, valeurs par défaut sinon).
+  // Daily goals (dog_goals table, default values otherwise).
   useEffect(() => {
     if (!dog) return;
     let ignore = false;
@@ -195,7 +195,7 @@ export default function SettingsScreen() {
     Alert.alert('Enregistré', 'Les objectifs quotidiens sont à jour.');
   };
 
-  // Idées d'amélioration de l'app (simple stockage en base).
+  // App improvement ideas (plain storage in the database).
   useEffect(() => {
     if (!dog) return;
     let ignore = false;
@@ -206,7 +206,7 @@ export default function SettingsScreen() {
       .order('created_at', { ascending: false })
       .limit(20)
       .then(({ data, error }) => {
-        if (error) console.warn('Chargement des améliorations impossible :', error.message);
+        if (error) console.warn('Could not load improvement ideas:', error.message);
         if (!ignore) setImprovements((data as AppImprovement[] | null) ?? []);
       });
     return () => {
@@ -326,7 +326,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      {/* Titre fixe, même composant que le Journal. */}
+      {/* Fixed title, same component as the Journal. */}
       <View style={styles.titleWrap}>
         <ScreenTitle title="RÉGLAGES" />
       </View>
@@ -550,7 +550,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Ligne objectif : libellé à gauche, petit champ numérique à droite. */
+/** Goal row: label on the left, small numeric field on the right. */
 function GoalRow({
   label,
   value,
@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingBottom: 112,
   },
-  // Typo alignée sur le Journal et les bottom sheets (police pixel : 8-9).
+  // Typography aligned with the Journal and the bottom sheets (pixel font: 8-9).
   input: {
     borderWidth: 2,
     borderRadius: 2,

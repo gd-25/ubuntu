@@ -37,9 +37,9 @@ export default function TabsLayout() {
 }
 
 /**
- * Sous-ensemble des props de tab bar réellement utilisées (typage structurel :
- * importer BottomTabBarProps créerait une 2e copie de @react-navigation/bottom-tabs
- * en conflit avec celle d'expo-router).
+ * Subset of the tab bar props actually used (structural typing:
+ * importing BottomTabBarProps would create a 2nd copy of @react-navigation/bottom-tabs
+ * conflicting with expo-router's).
  */
 interface TabBarProps {
   state: { index: number; routes: { key: string; name: string }[] };
@@ -51,7 +51,7 @@ interface TabBarProps {
   };
 }
 
-/** Tab bar façon menu Pokémon : cadre pixel, onglet actif en accent. */
+/** Pokémon-menu-style tab bar: pixel frame, active tab in accent color. */
 function PixelTabBar({ state, navigation }: TabBarProps) {
   const colors = useTheme();
   const insets = useSafeAreaInsets();

@@ -1,44 +1,44 @@
 import type { DepartureType, Person, SolitudeType, Space } from '@/lib/types';
 
 /**
- * Géométrie du plan (repère « carte » en unités fixes, mis à l'échelle à
- * l'écran) et règles de la vie de famille. Fidèle au vrai appartement :
+ * Map geometry ("map" frame in fixed units, scaled on
+ * screen) and family life rules. True to the real apartment:
  *
- *   DEHORS   (forêt, sentier en L le long du balcon)
- *   BALCON   (béton) — le salon déborde dessus à droite
- *   BUREAU | CHAMBRE |      SALON
- *   SDB    |      COULOIR / WC / SALON (espace ouvert)
- *   COULOIR EXT (palier, moquette noire)
+ *   OUTSIDE  (forest, L-shaped path along the balcony)
+ *   BALCONY  (concrete); the living room spills onto it on the right
+ *   OFFICE | BEDROOM |      LIVING ROOM
+ *   BATH   |      HALLWAY / WC / LIVING ROOM (open space)
+ *   OUTER HALLWAY (landing, black carpet)
  *
- * L'appartement est standardisé sur une grille de carrés COL×COL (16 px,
- * la largeur d'une latte de parquet) : 22 colonnes de large au total,
- * soit bureau (6) + chambre (5) + cuisine (5) + salon (6), et des rangées
- * ancrées sur le haut de la maison (y=449). Toutes les frontières de
- * pièces tombent sur la grille :
+ * The apartment is standardized on a grid of COL×COL squares (16 px,
+ * the width of a parquet plank): 22 columns wide in total,
+ * i.e. office (6) + bedroom (5) + kitchen (5) + living room (6), and rows
+ * anchored on the top of the house (y=449). All room
+ * boundaries fall on the grid:
  *
  *   x=0    x=96    x=176    x=256      x=352
- *   | bureau | chambre | cuisine | salon |     bureau 5 rangées (0-4)
- *   |sdb |coul.|       | wc(4×2)|             sdb+wc dès la rangée 5
+ *   | office | bedroom | kitchen | living |     office 5 rows (0-4)
+ *   |bath|hall.|       | wc(4×2)|             bath+wc from row 5
  *   x=0  x=64 x=96    x=176   x=240
  *
- *   Balcon : 3 rangées (y=401..449), avancée du salon : 2 (y=417..449).
- *   Chambre : 7 rangées (bas y=561). Sdb : 4 rangées (y=545..609), qui
- *   touche le mur du palier. Bas de l'appartement = rangée 10 (y=609).
+ *   Balcony: 3 rows (y=401..449), living room bay: 2 (y=417..449).
+ *   Bedroom: 7 rows (bottom y=561). Bathroom: 4 rows (y=545..609), which
+ *   touches the landing wall. Bottom of the apartment = row 10 (y=609).
  */
 
-/** Côté d'un carré de la grille (largeur d'une latte de parquet). */
+/** Side of a grid square (width of a parquet plank). */
 export const COL = 16;
-/** La carte fait exactement 22 colonnes de large. */
+/** The map is exactly 22 columns wide. */
 export const GRID_COLS = 22;
 
 export const MAP_W = GRID_COLS * COL; // 352
-/** Bas de la carte : palier de 3 cases sous l'appartement (rangées 10-12). */
+/** Bottom of the map: 3-cell landing under the apartment (rows 10-12). */
 export const MAP_H = 657;
 
-/** Frontières horizontales des bandes hautes (sur la grille). */
-export const OUTSIDE_BOTTOM = 401; // haut du balcon (3 rangées)
+/** Horizontal boundaries of the top bands (on the grid). */
+export const OUTSIDE_BOTTOM = 401; // top of the balcony (3 rows)
 export const BALCONY_BOTTOM = 449;
-/** Bas de l'appartement (mur avec le palier), rangée 10 de la grille. */
+/** Bottom of the apartment (wall with the landing), grid row 10. */
 export const FLAT_BOTTOM = 609;
 
 export interface Rect {
@@ -48,46 +48,46 @@ export interface Rect {
   h: number;
 }
 
-// ------------------------------------------------------------ Grille de jeu
+// ------------------------------------------------------------ Game grid
 
-/** Haut de la maison = rangée 0 de la grille (le balcon est en rangées -3..-1). */
+/** Top of the house = grid row 0 (the balcony is in rows -3..-1). */
 export const GRID_TOP = 449;
 
-/** Centre de la case (col, rangée) en coordonnées carte. */
+/** Center of the cell (col, row) in map coordinates. */
 export function cellCenter(col: number, row: number): { x: number; y: number } {
   return { x: col * COL + COL / 2, y: GRID_TOP + row * COL + COL / 2 };
 }
 
 /**
- * Une case est meublée ou cachée derrière un mur 3D (donc non utilisable).
- * Les faces des murs montent de 1,5 case au-dessus de leur base : la
- * rangée du côté nord entièrement recouverte n'est plus praticable.
+ * A cell is furnished or hidden behind a 3D wall (so not usable).
+ * Wall faces rise 1.5 cells above their base: the
+ * fully covered row on the north side is no longer usable.
  */
 function isFurnished(col: number, row: number): boolean {
-  // Balcon derrière la façade continue (portes-fenêtres comprises).
+  // Balcony behind the continuous facade (French windows included).
   if (row === -1 && col <= 15) return true;
-  // Rangée du balcon cachée par le mur haut de l'avancée.
+  // Balcony row hidden by the bay's top wall.
   if (row === -3 && col >= 16) return true;
-  if (row === 0 && col <= 2) return true; // table du bureau (3 de large)
-  if (row === 5 && col <= 3) return true; // rangée cachée par le mur sdb
-  if (row === 6 && col <= 3) return true; // douche (4×1,5 en haut de la sdb)
-  if ((row === 8 || row === 9) && col <= 3) return true; // baignoire (rangées 8-9)
-  if (col >= 8 && col <= 10 && row === 6) return true; // mur sous le lit (le lit est praticable)
-  if (col === 11 && row >= 0 && row <= 6) return true; // colonne cuisine + cuvette WC
-  if (col === 12 && row === 5) return true; // débord de la cuvette des WC
-  if (row === 4 && col >= 11 && col <= 13) return true; // rangée cachée par le mur wc
-  if (row === 6 && col === 12) return true; // derrière le mur prolongé sous le lit
-  if (col === 14 && row >= 4 && row <= 6) return true; // table aux plantes
-  if (col === 21 && (row === 2 || row === 3)) return true; // meuble à lampe
-  if (col >= 17 && col <= 20 && (row === -1 || row === 0)) return true; // table blanche
-  if (col >= 17 && col <= 18 && (row === 7 || row === 8)) return true; // table basse
+  if (row === 0 && col <= 2) return true; // office desk (3 wide)
+  if (row === 5 && col <= 3) return true; // row hidden by the bathroom wall
+  if (row === 6 && col <= 3) return true; // shower (4×1.5 at the top of the bathroom)
+  if ((row === 8 || row === 9) && col <= 3) return true; // bathtub (rows 8-9)
+  if (col >= 8 && col <= 10 && row === 6) return true; // wall under the bed (the bed is usable)
+  if (col === 11 && row >= 0 && row <= 6) return true; // kitchen column + WC bowl
+  if (col === 12 && row === 5) return true; // WC bowl overhang
+  if (row === 4 && col >= 11 && col <= 13) return true; // row hidden by the WC wall
+  if (row === 6 && col === 12) return true; // behind the extended wall under the bed
+  if (col === 14 && row >= 4 && row <= 6) return true; // plant table
+  if (col === 21 && (row === 2 || row === 3)) return true; // lamp cabinet
+  if (col >= 17 && col <= 20 && (row === -1 || row === 0)) return true; // white table
+  if (col >= 17 && col <= 18 && (row === 7 || row === 8)) return true; // coffee table
   return false;
 }
 
 /**
- * Cases utilisables par les avatars : le balcon (rangées -3..-1, avancée du
- * salon comprise) et tout l'intérieur (rangées 0-9) hors meubles. Le dehors
- * et le palier ne sont pas quadrillés : on y retombe sur l'ancrage de zone.
+ * Cells usable by avatars: the balcony (rows -3..-1, living room bay
+ * included) and the whole inside (rows 0-9) except furniture. Outside
+ * and the landing have no grid: avatars fall back to the zone anchor there.
  */
 const WALKABLE_CELLS: { col: number; row: number; x: number; y: number }[] = [];
 for (let row = -3; row <= 9; row++) {
@@ -97,48 +97,48 @@ for (let row = -3; row <= 9; row++) {
   }
 }
 
-// --------------------------------------------- Objets déplaçables du plan
+// --------------------------------------------- Movable map objects
 
 export interface Spot {
   x: number;
   y: number;
 }
 
-/** Tapis gris 2×1 d'Ubuntu. */
+/** Ubuntu's 2×1 gray mat. */
 export const UBUNTU_MAT_W = 2 * COL;
 export const UBUNTU_MAT_H = COL;
-/** Position par défaut du tapis : une demi-tuile au-dessus du canapé. */
+/** Default mat position: half a tile above the couch. */
 export const UBUNTU_MAT_SPOT: Spot = { x: 21 * COL, y: GRID_TOP + 5 * COL };
 
-/** Panier bleu d'Ubuntu (rond, dessiné en pixel-art dans MapObject). */
+/** Ubuntu's blue bed (round, drawn in pixel art in MapObject). */
 export const BASKET_W = 22;
 export const BASKET_H = 18;
-/** Position par défaut du panier : le salon, près de la table blanche. */
+/** Default bed position: the living room, near the white table. */
 export const BASKET_HOME: Spot = { x: 296, y: 489 };
 
-// ------------------------------------------------------- Sentier extérieur
+// ------------------------------------------------------- Outdoor path
 
-/** Sentier en L : branche horizontale le long du balcon + sortie d'immeuble. */
+/** L-shaped path: horizontal branch along the balcony + building exit. */
 export const TRAIL_Y = 309;
 export const TRAIL_H = 30;
 export const TRAIL_STUB_X = 288;
 export const TRAIL_STUB_W = 30;
 
-// ------------------------------------------------------- Points aimantés
+// ------------------------------------------------------- Snap points
 
 /**
- * Cases couvertes par une règle spéciale (meuble praticable ou tapis) :
- * exclues de la grille générique, remplacées par des points dédiés.
+ * Cells covered by a special rule (usable furniture or rug):
+ * excluded from the generic grid, replaced by dedicated points.
  */
 function hasSpecialSpots(col: number, row: number): boolean {
-  if (col <= 2 && row >= 0 && row <= 2) return true; // tapis gris foncé du bureau
-  if (col >= 8 && col <= 10 && row >= 1 && row <= 5) return true; // lit
-  if (col >= 20 && row >= 4 && row <= 9) return true; // canapé + tapis d'Ubuntu
+  if (col <= 2 && row >= 0 && row <= 2) return true; // office dark gray rug
+  if (col >= 8 && col <= 10 && row >= 1 && row <= 5) return true; // bed
+  if (col >= 20 && row >= 4 && row <= 9) return true; // couch + Ubuntu's mat
   return false;
 }
 
-/** Grille générique intérieure : une case sur deux dans chaque direction
- * (un point « au milieu de 4 » de l'ancienne grille serrée). */
+/** Generic indoor grid: every other cell in each direction
+ * (a point "in the middle of 4" of the old tight grid). */
 const INDOOR_GRID_SPOTS: Spot[] = [];
 for (const c of WALKABLE_CELLS) {
   if (((c.col % 2) + 2) % 2 !== 0) continue;
@@ -147,81 +147,81 @@ for (const c of WALKABLE_CELLS) {
   INDOOR_GRID_SPOTS.push({ x: c.x, y: c.y });
 }
 
-/** Points de sol des pièces à rangées impaires (sinon aucun point). */
-const SDB_WC_SPOTS: Spot[] = [
-  { x: 2 * COL, y: cellCenter(0, 7).y }, // salle de bain (rangée 7)
+/** Floor points of rooms with an odd number of rows (otherwise no point). */
+const BATH_WC_SPOTS: Spot[] = [
+  { x: 2 * COL, y: cellCenter(0, 7).y }, // bathroom (row 7)
   { x: 13.5 * COL, y: GRID_TOP + 6 * COL }, // wc
 ];
 
-/** Places sur les meubles praticables : réservées aux avatars. */
+/** Spots on usable furniture: reserved for avatars. */
 const FURNITURE_SURFACE_SPOTS: Spot[] = [
-  { x: 1.5 * COL, y: GRID_TOP + 1.5 * COL }, // centre du tapis du bureau
-  { x: 140, y: 516 }, // lit, côté gauche
-  { x: 164, y: 516 }, // lit, côté droit
-  { x: 330, y: 552 }, // canapé, place haute
-  { x: 330, y: 565 }, // canapé, place du milieu
-  { x: 330, y: 578 }, // canapé, place basse
+  { x: 1.5 * COL, y: GRID_TOP + 1.5 * COL }, // center of the office rug
+  { x: 140, y: 516 }, // bed, left side
+  { x: 164, y: 516 }, // bed, right side
+  { x: 330, y: 552 }, // couch, top seat
+  { x: 330, y: 565 }, // couch, middle seat
+  { x: 330, y: 578 }, // couch, bottom seat
 ];
 
 /**
- * Points extérieurs : UNIQUEMENT sur le sentier (pas dans l'herbe), chacun
- * centré sur la largeur du sentier, plus la rangée du palier.
+ * Outdoor points: ONLY on the path (not in the grass), each
+ * centered on the path's width, plus the landing row.
  */
 const TRAIL_CENTER_Y = TRAIL_Y + TRAIL_H / 2; // 324
 const TRAIL_STUB_CENTER_X = TRAIL_STUB_X + TRAIL_STUB_W / 2; // 303
 const OUTDOOR_SPOTS: Spot[] = [];
-// Branche horizontale : points au milieu du sentier, jusqu'à la sortie.
+// Horizontal branch: points in the middle of the path, up to the exit.
 for (let x = 16; x < TRAIL_STUB_X; x += 2 * COL) {
   OUTDOOR_SPOTS.push({ x, y: TRAIL_CENTER_Y });
 }
-// Branche verticale (sortie de l'immeuble) : l'angle + un point en dessous.
+// Vertical branch (building exit): the corner + one point below.
 OUTDOOR_SPOTS.push({ x: TRAIL_STUB_CENTER_X, y: TRAIL_CENTER_Y });
 OUTDOOR_SPOTS.push({ x: TRAIL_STUB_CENTER_X, y: TRAIL_CENTER_Y + 2 * COL });
-// Palier (moquette noire, en bas) : une rangée de points au milieu.
+// Landing (black carpet, at the bottom): a row of points in the middle.
 for (let x = 8; x <= 328; x += 2 * COL) {
   OUTDOOR_SPOTS.push({ x, y: 633 });
 }
 
 /**
- * Points aimantés des AVATARS : tout le plan — intérieur (grille espacée +
- * sdb/wc + tapis d'Ubuntu + places des meubles) et extérieur (forêt,
- * chemin, palier).
+ * AVATAR snap points: the whole map; inside (spaced grid +
+ * bathroom/wc + Ubuntu's mat + furniture spots) and outside (forest,
+ * path, landing).
  */
 export const MAGNET_SPOTS: Spot[] = [
   ...INDOOR_GRID_SPOTS,
-  ...SDB_WC_SPOTS,
+  ...BATH_WC_SPOTS,
   ...FURNITURE_SURFACE_SPOTS,
   UBUNTU_MAT_SPOT,
   ...OUTDOOR_SPOTS,
 ];
 
 /**
- * Points où poser le tapis et le panier : l'intérieur uniquement (jamais
- * dehors ni sur le palier), et jamais sur le tapis du bureau, le lit ou
- * le canapé.
+ * Points where the mat and the bed can go: inside only (never
+ * outside or on the landing), and never on the office rug, the bed or
+ * the couch.
  */
 export const FURNITURE_SPOTS: Spot[] = [
   ...INDOOR_GRID_SPOTS,
-  ...SDB_WC_SPOTS,
+  ...BATH_WC_SPOTS,
   UBUNTU_MAT_SPOT,
 ];
 
 /**
- * Rectangles de hit-test, ORDONNÉS : le premier qui contient le point gagne
- * (les petites pièces avant les grandes, l'avancée du salon avant le balcon).
- * Le salon apparaît deux fois : sa partie principale + son avancée sur le
- * balcon. L'union pave toute la carte.
+ * Hit-test rectangles, ORDERED: the first one containing the point wins
+ * (small rooms before big ones, the living room bay before the balcony).
+ * The living room appears twice: its main part + its bay onto the
+ * balcony. The union tiles the whole map.
  */
 export const ZONE_RECTS: { space: Space; rect: Rect }[] = [
   { space: 'wc', rect: { x: 11 * COL, y: 529, w: 3 * COL, h: 2 * COL } },
   { space: 'sdb', rect: { x: 0, y: 545, w: 4 * COL, h: 4 * COL } },
   { space: 'chambre', rect: { x: 6 * COL, y: 449, w: 5 * COL, h: 7 * COL } },
-  // Le bureau descend jusqu'au mur de la sdb (rangée 5 cachée comprise).
+  // The office goes down to the bathroom wall (hidden row 5 included).
   { space: 'bureau', rect: { x: 0, y: 449, w: 6 * COL, h: 6 * COL } },
-  // Couloir : cols 4-5 le long de la sdb + sous la chambre (rangées 7-9).
+  // Hallway: cols 4-5 along the bathroom + under the bedroom (rows 7-9).
   { space: 'couloir_int', rect: { x: 4 * COL, y: 529, w: 2 * COL, h: 5 * COL } },
   { space: 'couloir_int', rect: { x: 6 * COL, y: 561, w: 5 * COL, h: 3 * COL } },
-  // Avancée du salon sur le balcon (avant le balcon dans l'ordre).
+  // Living room bay onto the balcony (before the balcony in the order).
   { space: 'salon', rect: { x: 16 * COL, y: 417, w: 6 * COL, h: 2 * COL } },
   { space: 'salon', rect: { x: 11 * COL, y: 449, w: 11 * COL, h: 10 * COL } },
   { space: 'balcon', rect: { x: 0, y: OUTSIDE_BOTTOM, w: MAP_W, h: BALCONY_BOTTOM - OUTSIDE_BOTTOM } },
@@ -242,11 +242,11 @@ export const SPACE_LABELS: Record<Space, string> = {
 };
 
 /**
- * Point d'ancrage (centre de l'avatar) par personne et par zone : chacun a
- * son emplacement fixe pour que les avatars ne se recouvrent jamais.
+ * Anchor point (avatar center) per person and per zone: everyone has
+ * their fixed spot so avatars never overlap.
  */
 export const SLOTS: Record<Space, Record<Person, { x: number; y: number }>> = {
-  // Dehors : tout le monde sur le sentier (les points aimantés y sont).
+  // Outside: everyone on the path (the snap points are there).
   dehors: {
     greg: { x: 80, y: 324 },
     fiona: { x: 176, y: 324 },
@@ -295,14 +295,14 @@ export const SLOTS: Record<Space, Record<Person, { x: number; y: number }>> = {
 };
 
 /**
- * Le point (x, y) est-il sur le petit tapis gris d'Ubuntu, où qu'il soit
- * posé sur le plan ? Chaque arrivée dessus est trackée en activité.
+ * Is the point (x, y) on Ubuntu's small gray mat, wherever it is
+ * placed on the map? Each arrival on it is tracked as an activity.
  */
 export function isOnUbuntuMat(x: number, y: number, mat: Spot = UBUNTU_MAT_SPOT): boolean {
   return Math.abs(x - mat.x) <= UBUNTU_MAT_W / 2 && Math.abs(y - mat.y) <= UBUNTU_MAT_H / 2;
 }
 
-/** Zone contenant le point (x, y) — coordonnées carte. */
+/** Zone containing the point (x, y), in map coordinates. */
 export function spaceAt(x: number, y: number): Space {
   for (const { space, rect } of ZONE_RECTS) {
     if (x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h) return space;
@@ -319,23 +319,23 @@ export const DEFAULT_POSITIONS: Positions = {
 };
 
 /**
- * Ubuntu est-il seul ? Vrai s'il est dans la maison (pas en balade)
- * sans aucun humain dans le même espace.
+ * Is Ubuntu alone? True if he is in the house (not on a walk)
+ * with no human in the same space.
  */
 export function isUbuntuAlone(positions: Positions): boolean {
   if (positions.ubuntu === 'dehors') return false;
   return positions.greg !== positions.ubuntu && positions.fiona !== positions.ubuntu;
 }
 
-/** Un humain a quitté l'appartement (dehors ou sur le palier). */
+/** A human has left the apartment (outside or on the landing). */
 function isOut(space: Space): boolean {
   return space === 'dehors' || space === 'couloir_ext';
 }
 
 /**
- * Type de solitude : `away` (vraiment seul) si les deux humains ont quitté
- * l'appartement (dehors ou palier), `in_home` (semi-seul) s'ils sont dans
- * d'autres pièces.
+ * Alone type: `away` (really alone) if both humans have left
+ * the apartment (outside or landing), `in_home` (semi-alone) if they are in
+ * other rooms.
  */
 export function solitudeTypeOf(positions: Positions): SolitudeType {
   if (isOut(positions.greg) && isOut(positions.fiona)) return 'away';
@@ -343,9 +343,9 @@ export function solitudeTypeOf(positions: Positions): SolitudeType {
 }
 
 /**
- * Type de départ, déduit des positions au moment du tap SOLO : qui a quitté
- * l'appartement. Si personne n'est sorti (session semi-seul lancée depuis
- * l'intérieur), on considère un départ à deux.
+ * Departure type, inferred from positions at the SOLO tap: who left
+ * the apartment. If nobody went out (semi-alone session started from
+ * inside), it counts as leaving together.
  */
 export function departureTypeOf(positions: Positions): DepartureType {
   const gregOut = isOut(positions.greg);
@@ -356,18 +356,18 @@ export function departureTypeOf(positions: Positions): DepartureType {
 }
 
 export interface Transition {
-  /** Ubuntu vient de sortir → début de balade. */
+  /** Ubuntu just went out → walk starts. */
   walkStarted: boolean;
-  /** Ubuntu vient de rentrer → fin de balade. */
+  /** Ubuntu just came back → walk ends. */
   walkEnded: boolean;
-  /** Ubuntu vient de se retrouver seul. */
+  /** Ubuntu just ended up alone. */
   aloneStarted: boolean;
-  /** Quelqu'un vient de retrouver Ubuntu. */
+  /** Someone just rejoined Ubuntu. */
   aloneEnded: boolean;
   solitudeType: SolitudeType;
 }
 
-/** Compare deux états du plan et décrit ce qui vient de se passer. */
+/** Compares two map states and describes what just happened. */
 export function computeTransition(prev: Positions, next: Positions): Transition {
   const wasAlone = isUbuntuAlone(prev);
   const alone = isUbuntuAlone(next);

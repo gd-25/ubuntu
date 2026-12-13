@@ -13,8 +13,8 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Boîte style « dialogue Pokémon » : coins carrés, double bordure épaisse
- * et ombre portée nette (pas de flou — pixel art oblige).
+ * "Pokémon dialog"-style box: square corners, thick double border
+ * and a sharp drop shadow (no blur, pixel art demands it).
  */
 export function Card({
   children,
@@ -73,7 +73,7 @@ export function Button({
           backgroundColor: background,
           borderColor: colors.border,
           opacity: disabled ? 0.5 : 1,
-          // Enfoncement « physique » : le bouton descend sur son ombre.
+          // "Physical" press: the button moves down onto its shadow.
           boxShadow: pressed ? '0px 0px 0px 0px transparent' : `3px 3px 0px 0px ${colors.border}`,
           transform: pressed ? [{ translateX: 3 }, { translateY: 3 }] : [],
         },

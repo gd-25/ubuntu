@@ -7,19 +7,19 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Goals } from '@/lib/goals';
 
 /**
- * L'écran d'accueil comme outil de travail : le bouton SOLO (lancement
- * instantané d'une session de solitude) et les actions du quotidien,
- * dans l'espace vert au-dessus de la forêt (5 + 3 boutons).
+ * The home screen as a work tool: the SOLO button (instant start
+ * of an alone session) and the everyday actions,
+ * in the green space above the forest (5 + 3 buttons).
  */
 export function ActionGrid({
   onSolo,
   onFeed,
-  onSortie,
-  onDodo,
+  onOuting,
+  onNight,
   onVelcro,
   onCues,
   onOverall,
-  onGarde,
+  onCare,
   todayCues,
   todayOveralls,
   todaySoloMinutes,
@@ -27,27 +27,27 @@ export function ActionGrid({
 }: {
   onSolo: () => void;
   onFeed: () => void;
-  onSortie: () => void;
-  onDodo: () => void;
+  onOuting: () => void;
+  onNight: () => void;
   onVelcro: () => void;
   onCues: () => void;
   onOverall: () => void;
-  onGarde: () => void;
+  onCare: () => void;
   todayCues: number;
   todayOveralls: number;
-  /** Minutes de solitude cumulées aujourd'hui. */
+  /** Alone minutes accumulated today. */
   todaySoloMinutes: number;
-  /** Objectifs quotidiens (paramétrables dans Réglages). */
+  /** Daily goals (configurable in Settings). */
   goals: Goals;
 }) {
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.grid}>
       <View style={styles.row}>
         <ActionButton emoji="🍖" label="MANGER" onPress={onFeed} />
-        <ActionButton emoji="🚶" label="SORTIE" onPress={onSortie} />
-        <ActionButton emoji="🌙" label="DODO" onPress={onDodo} />
+        <ActionButton emoji="🚶" label="SORTIE" onPress={onOuting} />
+        <ActionButton emoji="🌙" label="DODO" onPress={onNight} />
         <ActionButton emoji="🍯" label="VELCRO" onPress={onVelcro} />
-        <ActionButton emoji="🤝" label="GARDE" onPress={onGarde} />
+        <ActionButton emoji="🤝" label="GARDE" onPress={onCare} />
       </View>
       <View style={styles.row}>
         <ActionButton
@@ -103,8 +103,8 @@ function ActionButton({
         },
       ]}>
       <Text style={styles.buttonEmoji}>{emoji}</Text>
-      {/* La police rétrécit un peu si le libellé déborde (FAUX SIGNAUX à
-          4 boutons par ligne). */}
+      {/* The font shrinks a bit if the label overflows (FAUX SIGNAUX with
+          4 buttons per row). */}
       <Text
         style={[styles.buttonText, { color: colors.text }]}
         numberOfLines={1}
