@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,8 +14,20 @@ const LABELS: Record<AgentDisplayStatus, string> = {
   unknown: 'INCONNU',
 };
 
-/** Pixel badge: status square + uppercase label. */
-export function StatusBadge({ status }: { status: AgentDisplayStatus }) {
+/**
+ * Pixel badge: status square + uppercase label. With `label` and `onPress`
+ * it doubles as the minimised session panel ("2H03 · 87%"): same badge,
+ * the camera status stays in the square.
+ */
+export function StatusBadge({
+  status,
+  label,
+  onPress,
+}: {
+  status: AgentDisplayStatus;
+  label?: string;
+  onPress?: () => void;
+}) {
   const colors = useTheme();
   const dotColor =
     status === 'listening'
@@ -26,11 +38,23 @@ export function StatusBadge({ status }: { status: AgentDisplayStatus }) {
           ? colors.textSecondary
           : colors.danger;
 
-  return (
-    <View style={[styles.badge, { backgroundColor: colors.card, borderColor: colors.border }]}>
+  const content = (
+    <>
       <View style={[styles.dot, { backgroundColor: dotColor, borderColor: colors.border }]} />
-      <Text style={[styles.label, { color: colors.text }]}>{LABELS[status]}</Text>
-    </View>
+      <Text style={[styles.label, { color: colors.text }]}>{label ?? LABELS[status]}</Text>
+    </>
+  );
+  const badgeStyle = [styles.badge, { backgroundColor: colors.card, borderColor: colors.border }];
+  if (!onPress) return <View style={badgeStyle}>{content}</View>;
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={`Rouvrir la session : ${label ?? LABELS[status]}`}
+      style={({ pressed }) => [badgeStyle, { opacity: pressed ? 0.6 : 1 }]}>
+      {content}
+    </Pressable>
   );
 }
 

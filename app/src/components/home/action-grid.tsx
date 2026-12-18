@@ -7,34 +7,18 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Goals } from '@/lib/goals';
 
 /**
- * The home screen as a work tool: the SOLO button (instant start
- * of an alone session) and the everyday actions,
- * in the green space above the forest (5 + 3 buttons).
+ * The home screen as a work tool: two buttons in the green space above
+ * the forest. DODO starts a night session (noises logged, no video), SOLO
+ * an alone session (instant start).
  */
 export function ActionGrid({
   onSolo,
-  onFeed,
-  onOuting,
   onNight,
-  onVelcro,
-  onCues,
-  onOverall,
-  onCare,
-  todayCues,
-  todayOveralls,
   todaySoloMinutes,
   goals,
 }: {
   onSolo: () => void;
-  onFeed: () => void;
-  onOuting: () => void;
   onNight: () => void;
-  onVelcro: () => void;
-  onCues: () => void;
-  onOverall: () => void;
-  onCare: () => void;
-  todayCues: number;
-  todayOveralls: number;
   /** Alone minutes accumulated today. */
   todaySoloMinutes: number;
   /** Daily goals (configurable in Settings). */
@@ -43,27 +27,7 @@ export function ActionGrid({
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.grid}>
       <View style={styles.row}>
-        <ActionButton emoji="🍖" label="MANGER" onPress={onFeed} />
-        <ActionButton emoji="🚶" label="SORTIE" onPress={onOuting} />
-        <ActionButton emoji="🌙" label="DODO" onPress={onNight} />
-        <ActionButton emoji="🍯" label="VELCRO" onPress={onVelcro} />
-        <ActionButton emoji="🤝" label="GARDE" onPress={onCare} />
-      </View>
-      <View style={styles.row}>
-        <ActionButton
-          emoji="🔑"
-          label="FAUX SIGN."
-          badge={`${todayCues}/${goals.cues}`}
-          badgeDone={todayCues >= goals.cues}
-          onPress={onCues}
-        />
-        <ActionButton
-          emoji="🎯"
-          label="EXERCICE"
-          badge={`${todayOveralls}/${goals.overalls}`}
-          badgeDone={todayOveralls >= goals.overalls}
-          onPress={onOverall}
-        />
+        <ActionButton emoji="🌙" label="DODO" badge="SANS VIDÉO" onPress={onNight} />
         <ActionButton
           emoji="🚪"
           label="SOLO"
@@ -103,8 +67,6 @@ function ActionButton({
         },
       ]}>
       <Text style={styles.buttonEmoji}>{emoji}</Text>
-      {/* The font shrinks a bit if the label overflows (FAUX SIGNAUX with
-          4 buttons per row). */}
       <Text
         style={[styles.buttonText, { color: colors.text }]}
         numberOfLines={1}
@@ -136,14 +98,14 @@ const styles = StyleSheet.create({
     gap: 4,
     borderWidth: 3,
     borderRadius: 2,
-    paddingVertical: 10,
+    paddingVertical: 14,
     paddingHorizontal: 2,
   },
   buttonEmoji: {
-    fontSize: 17,
+    fontSize: 22,
   },
   buttonText: {
-    fontSize: 6.5,
+    fontSize: 9,
   },
   badge: {
     fontSize: 6.5,

@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from clips import pick_segments  # noqa: E402
+from clips import pick_segments, records_video  # noqa: E402
 
 SEG = 4.0  # length of a segment
 
@@ -84,3 +84,19 @@ def test_clip_made_without_gating():
     rec = _recorder(should_record=None)
     _run_one(rec, "ep3")
     assert rec.made == ["ep3"]
+
+
+def test_solo_session_records_video():
+    assert records_video([{"id": "s1", "kind": "solo"}]) is True
+
+
+def test_night_session_records_no_video():
+    assert records_video([{"id": "s1", "kind": "night"}]) is False
+
+
+def test_no_open_session_records_no_video():
+    assert records_video([]) is False
+
+
+def test_row_without_kind_is_a_solo_session():
+    assert records_video([{"id": "s1"}]) is True

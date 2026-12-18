@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     .update({ ended_at: new Date().toISOString() })
     .eq("id", session_id)
     .is("ended_at", null)
-    .select("id, dog_id, started_at, ended_at")
+    .select("id, dog_id, started_at, ended_at, kind")
     .single();
   if (updateError || !session) {
     return Response.json(
@@ -79,8 +79,14 @@ Deno.serve(async (req) => {
   const vocalSeconds = summary?.total_vocal_seconds ?? 0;
   const episodes = summary?.episode_count ?? 0;
 
+  // Night session: the family slept at home, Ubuntu was not "alone".
+  const isNight = session.kind === "night";
   let body: string;
-  if (episodes === 0) {
+  if (isNight) {
+    body = episodes === 0
+      ? `Nuit de ${formatDuration(aloneSeconds)} : ${name} n'a fait aucun bruit 🌙`
+      : `Nuit de ${formatDuration(aloneSeconds)} : ${name} a vocalisé ${formatDuration(vocalSeconds)} sur ${episodes} épisode(s).`;
+  } else if (episodes === 0) {
     body = `${name} est resté seul ${formatDuration(aloneSeconds)} et est resté calme tout du long 🎉`;
   } else {
     body = `${name} est resté seul ${formatDuration(aloneSeconds)}, il a vocalisé ${formatDuration(vocalSeconds)} sur ${episodes} épisode(s)`;
@@ -95,7 +101,7 @@ Deno.serve(async (req) => {
     .from("push_tokens")
     .select("expo_token");
   await sendExpoPush((tokens ?? []).map((t) => t.expo_token), {
-    title: "🐾 Récap de la session",
+    title: isNight ? "🌙 Récap de la nuit" : "🐾 Récap de la session",
     body,
     data: { session_id },
   });

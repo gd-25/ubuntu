@@ -95,7 +95,7 @@ function parisMinutesOfDay(date: Date): number {
   return get('hour') * 60 + get('minute');
 }
 
-/** Alone minutes already accumulated today (sessions included). */
+/** Alone minutes already accumulated today (solo sessions only, nights excluded). */
 async function todaySoloMinutes(dogId: string): Promise<number> {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
@@ -103,6 +103,7 @@ async function todaySoloMinutes(dogId: string): Promise<number> {
     .from('sessions')
     .select('started_at, ended_at')
     .eq('dog_id', dogId)
+    .eq('kind', 'solo')
     .gte('started_at', todayStart.toISOString());
   if (error) throw new Error(error.message);
   const now = Date.now();

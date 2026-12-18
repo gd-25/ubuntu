@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { SlideInUp } from 'react-native-reanimated';
 
+import { CalmTrendChart } from '@/components/calm-trend-chart';
 import { EpisodeRow } from '@/components/episode-row';
 import { EpisodeTimeline } from '@/components/episode-timeline';
 import { Text } from '@/components/text';
@@ -15,6 +16,7 @@ import {
   KIND_LABELS,
   secondsSince,
 } from '@/lib/format';
+import { calmPercentNow } from '@/lib/calm-trend';
 import type { ObservedKind, Session, VocalEpisode } from '@/lib/types';
 
 /** An episode whose ended_at moved < 6 s ago is still running
@@ -25,7 +27,8 @@ const ONGOING_THRESHOLD_MS = 6_000;
  * Panel for the running alone session (Pokémon dialog box,
  * at the top of the HOME screen). Answers "is everything OK right now?":
  * silence counter as the central element, exponential timeline (last
- * minute = right half), key stats, last 5 episodes with clip.
+ * minute = right half), calm trend, key stats, last 5 episodes with clip.
+ * Also used for night sessions (noises logged, no video).
  */
 export function SessionPanel({
   session,
@@ -51,6 +54,7 @@ export function SessionPanel({
   top: number;
 }) {
   const colors = useTheme();
+  const isNight = session.kind === 'night';
 
   const stats = useMemo(() => {
     const active = episodes
@@ -90,7 +94,7 @@ export function SessionPanel({
     ).length;
 
     const elapsed = Math.max(1, (now - startMs) / 1000);
-    const calmPercent = Math.max(0, Math.min(100, 100 * (1 - vocalSeconds / elapsed)));
+    const calmPercent = calmPercentNow(active, startMs, now);
 
     return {
       active,
@@ -125,14 +129,18 @@ export function SessionPanel({
       ]}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.accent }]}>
-          {session.solitude_type === 'in_home' ? '● SEMI-SEUL (AUTRE PIÈCE)' : '● SEUL'}
+          {isNight
+            ? '● NUIT (SANS VIDÉO)'
+            : session.solitude_type === 'in_home'
+              ? '● SEMI-SEUL (AUTRE PIÈCE)'
+              : '● SEUL'}
         </Text>
         <Text style={[styles.chrono, { color: colors.text }]}>
           {formatChrono(secondsSince(session.started_at, now))}
         </Text>
       </View>
       <Text style={[styles.detail, { color: colors.textSecondary }]}>
-        SEUL DEPUIS {formatDuration(stats.elapsed).toUpperCase()} ·{' '}
+        {isNight ? 'NUIT DEPUIS' : 'SEUL DEPUIS'} {formatDuration(stats.elapsed).toUpperCase()} ·{' '}
         {Math.round(stats.calmPercent)}%
       </Text>
 
@@ -177,6 +185,9 @@ export function SessionPanel({
         nowMs={now}
         scale="octave"
       />
+
+      {/* Calm % over time: is the session settling or slipping? */}
+      <CalmTrendChart episodes={stats.active} sessionStart={session.started_at} nowMs={now} />
 
       {/* ------------------------------------------------- Stats (2 × 2) */}
       <View style={styles.statGrid}>

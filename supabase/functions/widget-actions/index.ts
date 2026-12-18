@@ -63,16 +63,20 @@ Deno.serve(async (req) => {
       .limit(1);
     if (openError) return json({ error: openError.message }, 500);
     if (open.length > 0) return json({ error: 'already_active' }, 409);
-    // "Unknown" departure from the widget: departure_state/type and
-    // human_location stay null, editable later on the session screen.
+    // "Unknown" departure from the widget: departure_state/type stay null,
+    // editable later on the session screen. Participants are always
+    // outside during a solo session.
     const { data, error } = await supabase
       .from('sessions')
       .insert({
         dog_id: dogId,
+        kind: 'solo',
         trigger: 'manual',
         started_at: new Date().toISOString(),
         solitude_type: 'away',
         is_exercise: true,
+        greg_location: 'dehors',
+        fiona_location: 'dehors',
       })
       .select('id, started_at')
       .single();
