@@ -52,7 +52,7 @@ class NoiseRecorder:
         supabase_url: str,
         service_key: str,
         dog_id: str,
-        should_record,  # callable() -> bool: is a session open?
+        should_record,  # callable() -> bool: is a solo session open?
         preroll: float = 2.0,
         postroll: float = 2.0,
     ):
@@ -91,7 +91,7 @@ class NoiseRecorder:
             if noise is None:
                 return
             try:
-                # Outside a session (night, absence not logged): keep nothing;
+                # Outside a solo session (night session, absence not logged): keep nothing;
                 # the capture is only for reviewing alone sessions.
                 if not self.should_record():
                     continue

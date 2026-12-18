@@ -25,7 +25,7 @@ from pathlib import Path
 
 import requests
 
-from clips import ClipRecorder, segment_output_args
+from clips import ClipRecorder, records_video, segment_output_args
 from detector import (
     HOP_DURATION,
     WINDOW_DURATION,
@@ -122,7 +122,7 @@ class Agent:
                 on_uploaded=lambda episode_id, clip_path: self.uploader.enqueue_update(
                     "vocal_episodes", episode_id, {"clip_path": clip_path}
                 ),
-                should_record=self.session_open,
+                should_record=self.video_session_open,
             )
 
         # "Other noises" capture: everything above the volume threshold during a
@@ -137,7 +137,7 @@ class Agent:
                 supabase_url=os.environ.get("SUPABASE_URL", ""),
                 service_key=os.environ.get("SUPABASE_SERVICE_KEY", ""),
                 dog_id=self.dog_id,
-                should_record=self.session_open,
+                should_record=self.video_session_open,
             )
 
         self.started_at = time.time()
@@ -414,13 +414,14 @@ class Agent:
             if not noise.covered:
                 self.noise_recorder.request(noise)
 
-    def session_open(self) -> bool:
-        """Is a session open for the dog?
+    def video_session_open(self) -> bool:
+        """Is a solo session open for the dog?
 
-        Video is only recorded during a session: outside one (night, absence
-        not logged), the episode stays audio-only. Called from the clips
-        thread (never the audio loop); when in doubt (network, Supabase
-        outage), no clip: the episode stays orphaned, data kept.
+        Video is only recorded during a solo session: outside one (absence
+        not logged) and during a night session, the episode stays audio-only
+        (night sessions log the noises, never the bedroom on video). Called
+        from the clips thread (never the audio loop); when in doubt (network,
+        Supabase outage), no clip: the episode stays orphaned, data kept.
         """
         try:
             resp = requests.get(
@@ -428,7 +429,7 @@ class Agent:
                 params={
                     "dog_id": f"eq.{self.dog_id}",
                     "ended_at": "is.null",
-                    "select": "id",
+                    "select": "id,kind",
                     "limit": "1",
                 },
                 headers={
@@ -438,7 +439,7 @@ class Agent:
                 timeout=5,
             )
             resp.raise_for_status()
-            return len(resp.json()) > 0
+            return records_video(resp.json())
         except (requests.RequestException, ValueError) as exc:
             log.warning("session check failed (%s): no clip", exc)
             return False

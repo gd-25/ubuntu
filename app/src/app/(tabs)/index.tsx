@@ -16,15 +16,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvatarSprite, type AvatarSpots } from '@/components/avatar-sprite';
 import { GridDots } from '@/components/grid-dots';
 import { ActionGrid } from '@/components/home/action-grid';
-import { CuesModal } from '@/components/home/cues-modal';
-import { NightModal } from '@/components/home/night-modal';
-import { FeedModal } from '@/components/home/feed-modal';
 import { CareModal } from '@/components/home/care-modal';
-import { OverallModal } from '@/components/home/overall-modal';
 import { SessionPanel } from '@/components/home/session-panel';
 import { SoloPicker } from '@/components/home/solo-picker';
-import { OutingModal } from '@/components/home/outing-modal';
-import { VelcroModal } from '@/components/home/velcro-modal';
 import { HouseMap } from '@/components/house-map';
 import { MapObject, type MapObjectKind } from '@/components/map-object';
 import { StatusBadge, type AgentDisplayStatus } from '@/components/status-badge';
@@ -34,11 +28,12 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   formatChrono,
   formatDuration,
+  formatHoursMinutes,
   formatTime,
   OBSERVED_LABELS,
   secondsSince,
 } from '@/lib/format';
-import { DEFAULT_GOALS, fetchGoals, suggestTargetMinutes, type Goals } from '@/lib/goals';
+import { DEFAULT_GOALS, fetchGoals, type Goals } from '@/lib/goals';
 import {
   BASKET_HOME,
   computeTransition,
@@ -54,6 +49,7 @@ import {
   type Positions,
   type Spot,
 } from '@/lib/house';
+import { calmPercentNow } from '@/lib/calm-trend';
 import { checkPositionNow, refreshSoloNudge, syncTrackingContext } from '@/lib/location';
 import { supabase } from '@/lib/supabase';
 import type {
@@ -61,11 +57,11 @@ import type {
   AgentHeartbeat,
   AvatarPosition,
   DepartureState,
-  HumanLocation,
   ObjectPosition,
   ObservedKind,
   Person,
   Session,
+  SessionKind,
   SessionSummary,
   Space,
   VocalEpisode,
@@ -120,28 +116,21 @@ export default function HouseScreen() {
 
   // --- UI ---
   const [toast, setToast] = useState<string | null>(null);
-  const [feedOpen, setFeedOpen] = useState(false);
-  const [outingOpen, setOutingOpen] = useState(false);
-  const [nightOpen, setNightOpen] = useState(false);
-  /** Incremented on each fresh opening of Dodo (form reset). */
-  const [nightOpenId, setNightOpenId] = useState(0);
-  /** Moving the bed from Dodo: the modal reopens on drop. */
-  const [basketPlacing, setBasketPlacing] = useState(false);
-  const [cuesOpen, setCuesOpen] = useState(false);
-  const [careOpen, setCareOpen] = useState(false);
-  const [velcroOpen, setVelcroOpen] = useState(false);
-  const [overallOpen, setOverallOpen] = useState(false);
   /** Departure-state mini-picker, shown right after the SOLO start. */
   const [soloPickerFor, setSoloPickerFor] = useState<string | null>(null);
-  /** Today's counters for the goals (fake cues 10/d, Overall 1/d,
-      alone minutes 15 min/d). */
-  const [todayCues, setTodayCues] = useState(0);
-  const [todayOveralls, setTodayOveralls] = useState(0);
+  const [careOpen, setCareOpen] = useState(false);
+  /** Session panel reduced to the top-right badge (tap outside the panel);
+      tapping the badge reopens it. Every new session opens expanded. */
+  const [panelMinimised, setPanelMinimised] = useState(false);
+  const [panelSessionId, setPanelSessionId] = useState<string | null>(null);
+  if ((activeSession?.id ?? null) !== panelSessionId) {
+    setPanelSessionId(activeSession?.id ?? null);
+    setPanelMinimised(false);
+  }
+  /** Alone minutes today, for the SOLO goal (15 min/d by default). */
   const [todaySoloMinutes, setTodaySoloMinutes] = useState(0);
   /** Daily goals (configurable in Settings). */
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
-  /** Suggested level for the next session (derived from the last 3). */
-  const [suggestedTarget, setSuggestedTarget] = useState<number | null>(null);
   const [recap, setRecap] = useState<SessionSummary | null>(null);
   /** Exercise / unavoidable for the session that just ended (RECAP modal). */
   const [recapExercise, setRecapExercise] = useState(true);
@@ -159,14 +148,12 @@ export default function HouseScreen() {
   const objectPosRef = useRef(objectPos);
   const activeSessionRef = useRef(activeSession);
   const activeWalkRef = useRef(activeWalk);
-  const suggestedTargetRef = useRef(suggestedTarget);
   useEffect(() => {
     positionsRef.current = positions;
     objectPosRef.current = objectPos;
     activeSessionRef.current = activeSession;
     activeWalkRef.current = activeWalk;
-    suggestedTargetRef.current = suggestedTarget;
-  }, [positions, objectPos, activeSession, activeWalk, suggestedTarget]);
+  }, [positions, objectPos, activeSession, activeWalk]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
@@ -208,11 +195,8 @@ export default function HouseScreen() {
       heartbeatRes,
       sessionRes,
       walkRes,
-      cuesRes,
-      overallRes,
       soloRes,
       dogGoals,
-      nextTarget,
     ] = await Promise.all([
       supabase.from('avatar_positions').select('*').eq('dog_id', dog.id),
       supabase.from('object_positions').select('*').eq('dog_id', dog.id),
@@ -237,24 +221,14 @@ export default function HouseScreen() {
         .is('ended_at', null)
         .order('at', { ascending: false })
         .limit(1),
-      supabase
-        .from('activities')
-        .select('id', { count: 'exact', head: true })
-        .eq('dog_id', dog.id)
-        .eq('kind', 'fake_cue')
-        .gte('at', todayStart.toISOString()),
-      supabase
-        .from('overall_sessions')
-        .select('id', { count: 'exact', head: true })
-        .eq('dog_id', dog.id)
-        .gte('at', todayStart.toISOString()),
+      // Night sessions are not alone time: only solo sessions count.
       supabase
         .from('sessions')
         .select('started_at, ended_at')
         .eq('dog_id', dog.id)
+        .eq('kind', 'solo')
         .gte('started_at', todayStart.toISOString()),
       fetchGoals(dog.id),
-      suggestTargetMinutes(dog.id),
     ]);
 
     const session = (sessionRes.data?.[0] as Session | undefined) ?? null;
@@ -298,11 +272,8 @@ export default function HouseScreen() {
       session,
       episodes,
       walk: (walkRes.data?.[0] as Activity | undefined) ?? null,
-      todayCues: cuesRes.count ?? 0,
-      todayOveralls: overallRes.count ?? 0,
       todaySoloMinutes: Math.round(soloSeconds / 60),
       goals: dogGoals,
-      suggestedTarget: nextTarget,
     };
   }, [dog]);
 
@@ -314,11 +285,8 @@ export default function HouseScreen() {
     setActiveSession(snapshot.session);
     setSessionEpisodes(snapshot.episodes);
     setActiveWalk(snapshot.walk);
-    setTodayCues(snapshot.todayCues);
-    setTodayOveralls(snapshot.todayOveralls);
     setTodaySoloMinutes(snapshot.todaySoloMinutes);
     setGoals(snapshot.goals);
-    setSuggestedTarget(snapshot.suggestedTarget);
   }, []);
 
   useFocusEffect(
@@ -535,23 +503,39 @@ export default function HouseScreen() {
     showToast(`🏠 RETOUR DE BALADE (${formatDuration(secondsSince(walk.at))})`);
   }, [dog, showToast]);
 
-  // A started session is ALWAYS a real "alone" session: semi-alone/alone
-  // is no longer inferred from the avatar positions.
-  const startSession = useCallback(async () => {
+  /**
+   * Starts a session. Solo: a real "alone" session (semi-alone is no longer
+   * inferred from the avatars); the participants are ALWAYS outside, so
+   * there is no location question, and their avatars go out on the map.
+   * Night: the family sleeps at home; the agent logs the noises but records
+   * no video, and it is not a training exercise.
+   */
+  const startSession = useCallback(async (kind: SessionKind) => {
     if (!dog || activeSessionRef.current) return;
+    const isSolo = kind === 'solo';
     const { data, error } = await supabase
       .from('sessions')
-      .insert({
-        dog_id: dog.id,
-        trigger: 'manual',
-        started_at: new Date().toISOString(),
-        solitude_type: 'away',
-        departure_type: departureTypeOf(positionsRef.current),
-        is_exercise: true,
-        // The suggested level is sent as the default goal; the SoloPicker
-        // lets you pick another one right after.
-        target_minutes: suggestedTargetRef.current,
-      })
+      .insert(
+        isSolo
+          ? {
+              dog_id: dog.id,
+              kind,
+              trigger: 'manual',
+              started_at: new Date().toISOString(),
+              solitude_type: 'away',
+              departure_type: departureTypeOf(positionsRef.current),
+              is_exercise: true,
+              greg_location: 'dehors',
+              fiona_location: 'dehors',
+            }
+          : {
+              dog_id: dog.id,
+              kind,
+              trigger: 'manual',
+              started_at: new Date().toISOString(),
+              is_exercise: false,
+            }
+      )
       .select()
       .single();
     if (error) {
@@ -562,10 +546,18 @@ export default function HouseScreen() {
     setActiveSession(session);
     setSessionEpisodes([]);
     setRecap(null);
-    // Ubuntu's state at departure is captured at time T, in a single tap.
-    setSoloPickerFor(session.id);
-    showToast('🔴 SESSION : UBUNTU SEUL À LA MAISON');
-  }, [dog, showToast]);
+    if (isSolo) {
+      for (const who of ['greg', 'fiona'] as const) {
+        setPositions((prev) => ({ ...prev, [who]: 'dehors' }));
+        persistPosition(who, 'dehors');
+      }
+      // Ubuntu's state at departure is captured at time T, in a single tap.
+      setSoloPickerFor(session.id);
+      showToast('🔴 SESSION : UBUNTU SEUL À LA MAISON');
+    } else {
+      showToast('🌙 NUIT : ON ÉCOUTE, SANS VIDÉO');
+    }
+  }, [dog, showToast, persistPosition]);
 
   /** SOLO button: instant start, immediate haptic confirmation. */
   const startSolo = useCallback(() => {
@@ -574,7 +566,17 @@ export default function HouseScreen() {
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    startSession();
+    startSession('solo');
+  }, [startSession, showToast]);
+
+  /** DODO button: starts a night session (noises, no video). */
+  const startNight = useCallback(() => {
+    if (activeSessionRef.current) {
+      showToast('⚠️ UNE SESSION EST DÉJÀ EN COURS');
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    startSession('night');
   }, [startSession, showToast]);
 
   // Tap on the widget (no session running): the /solo deep link sets
@@ -628,12 +630,12 @@ export default function HouseScreen() {
       const sessionId = soloPickerFor;
       if (!sessionId) return;
       Haptics.selectionAsync();
-      // An unchecked participant has no location: reset it to null.
+      // A checked participant is outside; an unchecked one has no location.
       const patch = {
         participants,
-        ...(participants.includes('greg') ? {} : { greg_location: null }),
-        ...(participants.includes('fiona') ? {} : { fiona_location: null }),
-      };
+        greg_location: participants.includes('greg') ? 'dehors' : null,
+        fiona_location: participants.includes('fiona') ? 'dehors' : null,
+      } as const;
       setActiveSession((prev) =>
         prev && prev.id === sessionId ? { ...prev, ...patch } : prev
       );
@@ -641,30 +643,6 @@ export default function HouseScreen() {
       if (error) console.warn('Participants not saved:', error.message);
     },
     [soloPickerFor]
-  );
-
-  /** Post-SOLO mini-picker: where THIS participant will be during the session
-      (one row per participant; Fiona can be in the hallway while
-      Greg is downstairs). Also moves THEIR avatar on the map:
-      hallway → landing (bottom), downstairs / outside → path (top). */
-  const pickHumanLocation = useCallback(
-    async (who: 'greg' | 'fiona', location: HumanLocation) => {
-      const sessionId = soloPickerFor;
-      if (!sessionId) return;
-      Haptics.selectionAsync();
-      const targetSpace: Space = location === 'couloir' ? 'couloir_ext' : 'dehors';
-      setPositions((prev) => ({ ...prev, [who]: targetSpace }));
-      persistPosition(who, targetSpace);
-      setActiveSession((prev) =>
-        prev && prev.id === sessionId ? { ...prev, [`${who}_location`]: location } : prev
-      );
-      const { error } = await supabase
-        .from('sessions')
-        .update({ [`${who}_location`]: location })
-        .eq('id', sessionId);
-      if (error) console.warn('Human location not saved:', error.message);
-    },
-    [soloPickerFor, persistPosition]
   );
 
   /**
@@ -719,24 +697,6 @@ export default function HouseScreen() {
     [recap, recapExercise]
   );
 
-  /** Target duration chosen in the SoloPicker (the level aimed for). */
-  const pickTargetMinutes = useCallback(
-    async (minutes: number) => {
-      const sessionId = soloPickerFor;
-      if (!sessionId) return;
-      Haptics.selectionAsync();
-      setActiveSession((prev) =>
-        prev && prev.id === sessionId ? { ...prev, target_minutes: minutes } : prev
-      );
-      const { error } = await supabase
-        .from('sessions')
-        .update({ target_minutes: minutes })
-        .eq('id', sessionId);
-      if (error) console.warn('Target duration not saved:', error.message);
-    },
-    [soloPickerFor]
-  );
-
   /**
    * An avatar was just dropped in a zone. The map now only
    * describes where everyone is (and starts/ends a walk when
@@ -774,9 +734,7 @@ export default function HouseScreen() {
 
   // ------------------------------------------- Movable map objects
 
-  /** Dropping the mat or the bed: position persisted + follow-up flows
-      (Overall modal after placing the mat, Dodo reopening after
-      moving the bed). */
+  /** Dropping the mat or the bed: position persisted. */
   const handleObjectDropped = useCallback(
     (object: MapObjectKind, x: number, y: number) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -792,34 +750,9 @@ export default function HouseScreen() {
             if (error) console.warn('Could not sync the object:', error.message);
           });
       }
-      if (object === 'basket' && basketPlacing) {
-        setBasketPlacing(false);
-        setNightOpen(true);
-      }
     },
-    [dog, basketPlacing]
+    [dog]
   );
-
-  // ------------------------------------------- Moving the bed
-
-  /** From Dodo: close the modal, make the bed blink; it will
-      reopen (state kept) on drop. */
-  const startBasketPlacing = useCallback(() => {
-    Haptics.selectionAsync();
-    setNightOpen(false);
-    setBasketPlacing(true);
-  }, []);
-
-  const cancelBasketPlacing = useCallback(() => {
-    setBasketPlacing(false);
-    setNightOpen(true);
-  }, []);
-
-  /** DODO button: fresh opening (form reset). */
-  const openNight = useCallback(() => {
-    setNightOpenId((n) => n + 1);
-    setNightOpen(true);
-  }, []);
 
   const logManualWhine = useCallback(async () => {
     const session = activeSessionRef.current;
@@ -916,7 +849,7 @@ export default function HouseScreen() {
               otherPos={objectPos.mat}
               scale={scale}
               night={scheme === 'dark'}
-              blinking={basketPlacing}
+              blinking={false}
               onDragChange={(dragging) => setDraggingObject(dragging ? 'basket' : null)}
               onDropped={(x, y) => handleObjectDropped('basket', x, y)}
             />
@@ -956,12 +889,32 @@ export default function HouseScreen() {
         ) : null}
       </View>
 
-      {/* Camera status, top right of the screen */}
-      <View
-        pointerEvents="none"
-        style={[styles.cameraBadge, { top: insets.top + 6, right: Spacing.md }]}>
-        <StatusBadge status={agentStatus} />
-      </View>
+      {/* Camera status, top right of the screen. With the session panel
+          minimised, the same badge shows the session ("2H03 · 87%") and
+          reopens the panel. */}
+      {activeSession && panelMinimised && !soloPickerFor ? (
+        <View style={[styles.cameraBadge, { top: insets.top + 6, right: Spacing.md }]}>
+          <StatusBadge
+            status={agentStatus}
+            label={`${activeSession.kind === 'night' ? '🌙 ' : ''}${formatHoursMinutes(
+              secondsSince(activeSession.started_at, now)
+            )} · ${Math.round(
+              calmPercentNow(
+                sessionEpisodes.filter((e) => !e.dismissed),
+                new Date(activeSession.started_at).getTime(),
+                now
+              )
+            )}%`}
+            onPress={() => setPanelMinimised(false)}
+          />
+        </View>
+      ) : (
+        <View
+          pointerEvents="none"
+          style={[styles.cameraBadge, { top: insets.top + 6, right: Spacing.md }]}>
+          <StatusBadge status={agentStatus} />
+        </View>
+      )}
 
       {/* Retro toast, level with the camera badge, above the panels
           (the departure-state mini-picker sits right below) */}
@@ -977,48 +930,13 @@ export default function HouseScreen() {
         </Animated.View>
       ) : null}
 
-      {/* The work tool: the 8 actions, in the green space
-          (hidden when a panel takes the top of the screen) */}
-      {!activeSession && !soloPickerFor && !basketPlacing ? (
+      {/* The work tool: DODO, GARDE and SOLO, in the green space (hidden
+          while a panel takes the top of the screen, back when the session
+          panel is minimised into the badge) */}
+      {(!activeSession || panelMinimised) && !soloPickerFor ? (
         <View style={[styles.actionsWrap, { top: panelTop }]}>
-          <ActionGrid
-            onSolo={startSolo}
-            onFeed={() => setFeedOpen(true)}
-            onOuting={() => setOutingOpen(true)}
-            onNight={openNight}
-            onVelcro={() => setVelcroOpen(true)}
-            onCues={() => setCuesOpen(true)}
-            onOverall={() => setOverallOpen(true)}
-            onCare={() => setCareOpen(true)}
-            todayCues={todayCues}
-            todayOveralls={todayOveralls}
-            todaySoloMinutes={todaySoloMinutes}
-            goals={goals}
-          />
+          <ActionGrid onNight={startNight} onCare={() => setCareOpen(true)} onSolo={startSolo} />
         </View>
-      ) : null}
-
-      {/* Moving the bed (from Dodo): instruction + cancel */}
-      {basketPlacing ? (
-        <Animated.View
-          entering={SlideInUp.duration(240)}
-          exiting={SlideOutUp.duration(160)}
-          style={[
-            styles.placingBanner,
-            {
-              top: panelTop,
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              boxShadow: `4px 4px 0px 0px ${colors.border}`,
-            },
-          ]}>
-          <Text style={[styles.placingText, { color: colors.text }]}>
-            🧺 GLISSEZ LE PANIER LÀ OÙ IL A DORMI — LA MODALE REVIENDRA
-          </Text>
-          <Pressable onPress={cancelBasketPlacing} hitSlop={8}>
-            <Text style={[styles.placingCancel, { color: colors.textSecondary }]}>ANNULER</Text>
-          </Pressable>
-        </Animated.View>
       ) : null}
 
       {/* Departure-state mini-picker (a single tap, right after SOLO),
@@ -1026,18 +944,23 @@ export default function HouseScreen() {
       {soloPickerFor ? (
         <SoloPicker
           top={panelTop + 22}
-          suggestedMinutes={suggestedTarget}
           onPickState={pickDepartureState}
-          onPickLocation={pickHumanLocation}
           onPickParticipants={pickParticipants}
-          onPickTarget={pickTargetMinutes}
           onDismiss={() => setSoloPickerFor(null)}
         />
       ) : null}
 
       {/* Running session panel (Pokémon dialog box, at the top),
           makes room for the departure-state mini-picker right after SOLO */}
-      {activeSession && !soloPickerFor ? (
+      {/* Tap outside the panel: it shrinks into the top-right badge. */}
+      {activeSession && !soloPickerFor && !panelMinimised ? (
+        <Pressable
+          accessibilityLabel="Réduire la session"
+          onPress={() => setPanelMinimised(true)}
+          style={[StyleSheet.absoluteFill, styles.panelBackdrop]}
+        />
+      ) : null}
+      {activeSession && !soloPickerFor && !panelMinimised ? (
         <SessionPanel
           session={activeSession}
           episodes={sessionEpisodes}
@@ -1053,67 +976,11 @@ export default function HouseScreen() {
         />
       ) : null}
 
-      {/* The modals for everyday actions */}
-      <FeedModal
-        visible={feedOpen}
-        topOffset={panelTop}
-        dogId={dog?.id ?? null}
-        onClose={() => setFeedOpen(false)}
-        onSaved={showToast}
-      />
-      <OutingModal
-        visible={outingOpen}
-        topOffset={panelTop}
-        dogId={dog?.id ?? null}
-        onClose={() => setOutingOpen(false)}
-        onSaved={showToast}
-      />
-      <NightModal
-        visible={nightOpen}
-        openId={nightOpenId}
-        topOffset={panelTop}
-        dogId={dog?.id ?? null}
-        basketPos={objectPos.basket}
-        onRepositionBasket={startBasketPlacing}
-        onClose={() => setNightOpen(false)}
-        onSaved={showToast}
-      />
-      <CuesModal
-        visible={cuesOpen}
-        topOffset={panelTop}
-        dogId={dog?.id ?? null}
-        todayCount={todayCues}
-        goal={goals.cues}
-        onClose={() => setCuesOpen(false)}
-        onSaved={(message) => {
-          setTodayCues((n) => n + 1);
-          showToast(message);
-        }}
-      />
-      <OverallModal
-        visible={overallOpen}
-        topOffset={panelTop}
-        dogId={dog?.id ?? null}
-        todayCount={todayOveralls}
-        goal={goals.overalls}
-        onClose={() => setOverallOpen(false)}
-        onSaved={(message) => {
-          setTodayOveralls((n) => n + 1);
-          showToast(message);
-        }}
-      />
       <CareModal
         visible={careOpen}
         topOffset={panelTop}
         dogId={dog?.id ?? null}
         onClose={() => setCareOpen(false)}
-        onSaved={showToast}
-      />
-      <VelcroModal
-        visible={velcroOpen}
-        topOffset={panelTop}
-        dogId={dog?.id ?? null}
-        onClose={() => setVelcroOpen(false)}
         onSaved={showToast}
       />
       {/* End-of-session recap */}
@@ -1265,26 +1132,6 @@ const styles = StyleSheet.create({
     right: Spacing.md,
     zIndex: 110,
   },
-  placingBanner: {
-    position: 'absolute',
-    left: Spacing.md,
-    right: Spacing.md,
-    borderWidth: 3,
-    borderRadius: 2,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-    alignItems: 'center',
-    zIndex: 120,
-  },
-  placingText: {
-    fontSize: 8,
-    lineHeight: 13,
-    textAlign: 'center',
-  },
-  placingCancel: {
-    fontSize: 8,
-    marginTop: 2,
-  },
   exerciseRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
@@ -1301,6 +1148,10 @@ const styles = StyleSheet.create({
     fontSize: 7,
   },
   // Dialogs aligned at the top (in the green space above the trees).
+  panelBackdrop: {
+    backgroundColor: '#00000033',
+    zIndex: 110,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: '#00000066',

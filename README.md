@@ -12,9 +12,10 @@ listens to the audio stream and detects vocalizations (barking, howling,
 whining), and a mobile app shows the live status, session history and trends,
 and sends push notifications.
 
-Beyond alone-time sessions, the app logs the whole routine: **walks** (with
-duration and details), **training exercises**, false-cue desensitization
-drills, meals, nights, dog-sitting, and "velcro" / semi-alone time — all
+The home screen has two buttons: **Solo** starts an alone-time session (with a
+live trend of the calm percentage), **Dodo** starts a night session, where the
+agent logs the noises but records no video. The rest of the routine (walks,
+training, meals, dog-sitting…) is logged through the AI assistant — all
 browsable in a unified journal with per-day notes, stats, and configurable
 daily goals. An interactive pixel-art map of the home tracks where everyone
 is, and an iOS lock-screen widget starts a session or logs a walk with one

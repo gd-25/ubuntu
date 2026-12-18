@@ -4,73 +4,28 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { Goals } from '@/lib/goals';
 
 /**
- * The home screen as a work tool: the SOLO button (instant start
- * of an alone session) and the everyday actions,
- * in the green space above the forest (5 + 3 buttons).
+ * The home screen as a work tool: three buttons in the green space above
+ * the forest. DODO starts a night session (noises logged, no video), GARDE
+ * logs a dog-sitting, SOLO starts an alone session (instant start). They
+ * stay reachable while a session panel is minimised.
  */
 export function ActionGrid({
-  onSolo,
-  onFeed,
-  onOuting,
   onNight,
-  onVelcro,
-  onCues,
-  onOverall,
   onCare,
-  todayCues,
-  todayOveralls,
-  todaySoloMinutes,
-  goals,
+  onSolo,
 }: {
-  onSolo: () => void;
-  onFeed: () => void;
-  onOuting: () => void;
   onNight: () => void;
-  onVelcro: () => void;
-  onCues: () => void;
-  onOverall: () => void;
   onCare: () => void;
-  todayCues: number;
-  todayOveralls: number;
-  /** Alone minutes accumulated today. */
-  todaySoloMinutes: number;
-  /** Daily goals (configurable in Settings). */
-  goals: Goals;
+  onSolo: () => void;
 }) {
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.grid}>
       <View style={styles.row}>
-        <ActionButton emoji="🍖" label="MANGER" onPress={onFeed} />
-        <ActionButton emoji="🚶" label="SORTIE" onPress={onOuting} />
         <ActionButton emoji="🌙" label="DODO" onPress={onNight} />
-        <ActionButton emoji="🍯" label="VELCRO" onPress={onVelcro} />
         <ActionButton emoji="🤝" label="GARDE" onPress={onCare} />
-      </View>
-      <View style={styles.row}>
-        <ActionButton
-          emoji="🔑"
-          label="FAUX SIGN."
-          badge={`${todayCues}/${goals.cues}`}
-          badgeDone={todayCues >= goals.cues}
-          onPress={onCues}
-        />
-        <ActionButton
-          emoji="🎯"
-          label="EXERCICE"
-          badge={`${todayOveralls}/${goals.overalls}`}
-          badgeDone={todayOveralls >= goals.overalls}
-          onPress={onOverall}
-        />
-        <ActionButton
-          emoji="🚪"
-          label="SOLO"
-          badge={`${todaySoloMinutes}/${goals.soloMinutes} MIN`}
-          badgeDone={todaySoloMinutes >= goals.soloMinutes}
-          onPress={onSolo}
-        />
+        <ActionButton emoji="🚪" label="SOLO" onPress={onSolo} />
       </View>
     </Animated.View>
   );
@@ -79,14 +34,10 @@ export function ActionGrid({
 function ActionButton({
   emoji,
   label,
-  badge,
-  badgeDone,
   onPress,
 }: {
   emoji: string;
   label: string;
-  badge?: string;
-  badgeDone?: boolean;
   onPress: () => void;
 }) {
   const colors = useTheme();
@@ -103,8 +54,6 @@ function ActionButton({
         },
       ]}>
       <Text style={styles.buttonEmoji}>{emoji}</Text>
-      {/* The font shrinks a bit if the label overflows (FAUX SIGNAUX with
-          4 buttons per row). */}
       <Text
         style={[styles.buttonText, { color: colors.text }]}
         numberOfLines={1}
@@ -112,11 +61,6 @@ function ActionButton({
         minimumFontScale={0.7}>
         {label}
       </Text>
-      {badge ? (
-        <Text style={[styles.badge, { color: badgeDone ? colors.success : colors.textSecondary }]}>
-          {badge}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
@@ -133,19 +77,16 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 8,
     borderWidth: 3,
     borderRadius: 2,
-    paddingVertical: 10,
+    paddingVertical: 14,
     paddingHorizontal: 2,
   },
   buttonEmoji: {
-    fontSize: 17,
+    fontSize: 22,
   },
   buttonText: {
-    fontSize: 6.5,
-  },
-  badge: {
-    fontSize: 6.5,
+    fontSize: 9,
   },
 });

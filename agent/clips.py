@@ -32,6 +32,16 @@ FINAL_SEGMENT_TIMEOUT = 15  # max wait (s) for the segment covering the end
 UPLOAD_TIMEOUT = 60  # s
 
 
+def records_video(open_sessions: list[dict]) -> bool:
+    """Should the camera keep video, given the dog's open sessions?
+
+    Only a solo session records video. A night session logs the noises
+    (episodes stay attached to it) but never films. A row without a kind
+    predates night sessions: it is a solo session.
+    """
+    return any(row.get("kind", "solo") == "solo" for row in open_sessions)
+
+
 def segment_output_args(clip_dir: Path) -> list[str]:
     """Extra ffmpeg output: video+audio segments in a ring buffer.
 

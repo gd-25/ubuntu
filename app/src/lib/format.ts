@@ -68,6 +68,12 @@ export function formatChrono(totalSeconds: number): string {
   return `${mm}:${ss}`;
 }
 
+/** Hours and minutes for the minimised session badge: "2H03", "0H12". */
+export function formatHoursMinutes(totalSeconds: number): string {
+  const minutes = Math.max(0, Math.floor(totalSeconds / 60));
+  return `${Math.floor(minutes / 60)}H${String(minutes % 60).padStart(2, '0')}`;
+}
+
 export function secondsSince(iso: string, now: number = Date.now()): number {
   return (now - new Date(iso).getTime()) / 1000;
 }

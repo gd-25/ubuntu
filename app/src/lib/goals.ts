@@ -39,35 +39,6 @@ export async function fetchGoals(dogId: string): Promise<Goals> {
   };
 }
 
-/**
- * Suggested level for the NEXT session (minutes), based on the
- * last finished exercise sessions:
- * - the last one was restless (< 80 % calm) → go down by half;
- * - 3 calm sessions in a row (≥ 95 %) → +25 %;
- * - otherwise repeat the last one's duration.
- * Duration follows calm, never leads it.
- */
-export async function suggestTargetMinutes(dogId: string): Promise<number> {
-  const { data, error } = await supabase
-    .from('session_summaries')
-    .select('started_at, ended_at, calm_percent')
-    .eq('dog_id', dogId)
-    .eq('is_exercise', true)
-    .not('ended_at', 'is', null)
-    .order('started_at', { ascending: false })
-    .limit(3);
-  const rows = (data as { started_at: string; ended_at: string; calm_percent: number }[] | null) ?? [];
-  if (error || rows.length === 0) return DEFAULT_GOALS.soloMinutes;
-  const minutesOf = (r: { started_at: string; ended_at: string }) =>
-    Math.max(1, Math.round((Date.parse(r.ended_at) - Date.parse(r.started_at)) / 60_000));
-  const base = Math.max(5, minutesOf(rows[0]));
-  if (rows[0].calm_percent < 80) return Math.max(5, Math.round(base / 2));
-  if (rows.length === 3 && rows.every((r) => r.calm_percent >= 95)) {
-    return Math.round(base * 1.25);
-  }
-  return base;
-}
-
 /** Saves the goals (upsert of the dog's row). */
 export async function saveGoals(dogId: string, goals: Goals): Promise<string | null> {
   const { error } = await supabase.from('dog_goals').upsert(

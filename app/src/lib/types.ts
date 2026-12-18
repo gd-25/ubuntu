@@ -23,8 +23,13 @@ export type DepartureType = 'solo_greg' | 'solo_fiona' | 'duo';
 /** Where the human will be during the session (chosen right after departure). */
 export type HumanLocation = 'couloir' | 'en_bas' | 'dehors';
 
+/** 'solo' = Ubuntu left alone (the exercise); 'night' = the family sleeps,
+    the agent logs noises but records no video. */
+export type SessionKind = 'solo' | 'night';
+
 export interface Session {
   id: string;
+  kind: SessionKind;
   dog_id: string;
   started_at: string;
   ended_at: string | null;
@@ -403,4 +408,5 @@ export interface SessionSummary {
   longest_episode_seconds: number;
   time_to_first_vocalization_seconds: number | null;
   calm_percent: number;
+  kind: SessionKind;
 }

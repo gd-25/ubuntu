@@ -405,6 +405,8 @@ async function runTool(
         ? Math.round((Date.parse(s.ended_at) - Date.parse(s.started_at)) / 60_000)
         : null,
       en_cours: !s.ended_at || undefined,
+      // "night" = night session (the family sleeps, noises logged, no video).
+      genre: s.kind,
       type: s.solitude_type,
       exercice: s.is_exercise,
       depart: s.departure_type,
@@ -754,6 +756,7 @@ async function buildSystemPrompt(
       .from("session_summaries")
       .select("started_at, ended_at, episode_count, total_vocal_seconds, calm_percent, is_exercise, departure_type")
       .eq("dog_id", dogId)
+      .eq("kind", "solo")
       .gte("started_at", new Date(Date.now() - 21 * 86_400_000).toISOString())
       .order("started_at", { ascending: false })
       .limit(30),

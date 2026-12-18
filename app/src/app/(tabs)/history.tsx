@@ -262,8 +262,31 @@ export default function HistoryScreen() {
     const info = (parts: (string | null | undefined | false)[]) =>
       parts.filter(Boolean).join(' · ');
 
+    for (const s of summaries) {
+      const seconds = s.ended_at
+        ? (new Date(s.ended_at).getTime() - new Date(s.started_at).getTime()) / 1000
+        : 0;
+      // Night sessions (noises logged, no video) live under NUITS.
+      if (s.kind !== 'night' || !enabled.includes('night')) continue;
+      items.push({
+        key: `s-${s.session_id}`,
+        type: 'night',
+        at: s.started_at,
+        title: `🌙 ${formatTime(s.started_at)}${s.ended_at ? ` → ${formatTime(s.ended_at)}` : ''}`,
+        detail: info([
+          formatDuration(seconds),
+          `${s.episode_count} vocalise${s.episode_count > 1 ? 's' : ''}`,
+          `vocal ${formatDuration(s.total_vocal_seconds)}`,
+        ]),
+        calmPercent: s.calm_percent,
+        href: { pathname: '/session/[id]', params: { id: s.session_id } },
+        table: 'sessions',
+        id: s.session_id,
+      });
+    }
     if (enabled.includes('session')) {
       for (const s of summaries) {
+        if (s.kind === 'night') continue;
         const seconds = s.ended_at
           ? (new Date(s.ended_at).getTime() - new Date(s.started_at).getTime()) / 1000
           : 0;
@@ -586,6 +609,19 @@ export default function HistoryScreen() {
 
     for (const s of rangeSummaries) {
       const notes = sessionNotes.get(s.session_id);
+      if (s.kind === 'night') {
+        lines.push({
+          at: s.started_at,
+          text:
+            `${formatTime(s.started_at)}–${s.ended_at ? formatTime(s.ended_at) : '?'} SESSION NUIT ` +
+            `(${dur(s.started_at, s.ended_at)}, sans vidéo) — ${info([
+              `${s.episode_count} épisode${s.episode_count > 1 ? 's' : ''} de vocalises`,
+              `${formatDuration(s.total_vocal_seconds)} vocalisées`,
+              notes ? `notes : ${notes}` : null,
+            ])}`,
+        });
+        continue;
+      }
       const extras = sessionById.get(s.session_id);
       const who = participantsLabel(extras?.participants);
       const where = locationLabel(extras);

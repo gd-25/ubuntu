@@ -577,7 +577,11 @@ export default function SessionDetailScreen() {
       </Text>
       <Text style={[styles.label, { color: colors.textSecondary }]}>
         {session.ended_at ? `TERMINÉE À ${formatTime(session.ended_at)}` : 'EN COURS'}
-        {session.is_exercise === false ? ' · SUBIE' : ''}
+        {session.kind === 'night'
+          ? ' · NUIT (SANS VIDÉO)'
+          : session.is_exercise === false
+            ? ' · SUBIE'
+            : ''}
       </Text>
 
       {/* ---------------------------------------------- Stats (2 × 3) */}
@@ -701,23 +705,28 @@ export default function SessionDetailScreen() {
           start modal (SoloPicker), editable after the fact.
           One location row PER participant (old sessions
           without a per-person value fall back to the old single field). */}
-      <DepartureStateRow value={session.departure_state} onPick={pickDepartureState} />
-      <ParticipantsRow
-        title="QUI PARTICIPAIT ?"
-        value={participants}
-        onToggle={toggleParticipant}
-      />
-      {(['fiona', 'greg'] as const)
-        .filter((p) => participants.includes(p))
-        .map((p) => (
-          <HumanLocationRow
-            key={p}
-            title={locationRowTitle(p, true)}
-            person={p}
-            value={session[`${p}_location`] ?? session.human_location}
-            onPick={(location) => pickHumanLocation(p, location)}
+      {/* Night sessions: nobody left, no departure to describe. */}
+      {session.kind !== 'night' ? (
+        <>
+          <DepartureStateRow value={session.departure_state} onPick={pickDepartureState} />
+          <ParticipantsRow
+            title="QUI PARTICIPAIT ?"
+            value={participants}
+            onToggle={toggleParticipant}
           />
-        ))}
+          {(['fiona', 'greg'] as const)
+            .filter((p) => participants.includes(p))
+            .map((p) => (
+              <HumanLocationRow
+                key={p}
+                title={locationRowTitle(p, true)}
+                person={p}
+                value={session[`${p}_location`] ?? session.human_location}
+                onPick={(location) => pickHumanLocation(p, location)}
+              />
+            ))}
+        </>
+      ) : null}
 
       {/* ------------------------------------------------------- Notes */}
       <DialogLabel>NOTES</DialogLabel>

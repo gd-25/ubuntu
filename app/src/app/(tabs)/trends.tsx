@@ -63,6 +63,8 @@ export default function TrendsScreen() {
       supabase
         .from('session_summaries')
         .select('*')
+        // Night sessions are not alone time: they stay out of the trends.
+        .eq('kind', 'solo')
         .not('ended_at', 'is', null)
         .order('started_at', { ascending: true })
         .limit(500),
