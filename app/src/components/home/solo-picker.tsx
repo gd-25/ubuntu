@@ -249,37 +249,22 @@ export function locationRowTitle(person: Participant, past: boolean): string {
  */
 export function SoloPicker({
   top,
-  suggestedMinutes,
   onPickState,
   onPickParticipants,
-  onPickTarget,
   onDismiss,
 }: {
   top: number;
-  /** Suggested level (minutes), preselected, changeable in one tap. */
-  suggestedMinutes: number | null;
   onPickState: (state: DepartureState) => void;
   onPickParticipants: (participants: Participant[]) => void;
-  /** Target session duration (minutes). */
-  onPickTarget: (minutes: number) => void;
   onDismiss: () => void;
 }) {
   const colors = useTheme();
   const [pickedState, setPickedState] = useState<DepartureState | null>(null);
-  const [target, setTarget] = useState<number | null>(suggestedMinutes);
-  // The suggestion can arrive after mount (async request): it
-  // preselects the level as long as the user has not picked anything.
-  const [prevSuggested, setPrevSuggested] = useState(suggestedMinutes);
-  if (suggestedMinutes !== prevSuggested) {
-    setPrevSuggested(suggestedMinutes);
-    if (target == null && suggestedMinutes != null) setTarget(suggestedMinutes);
-  }
   const [participants, setParticipants] = useState<Participant[]>(['fiona', 'greg']);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /** Closes the panel (a moment later) once the state is answered:
-      participants are outside (no location question), the target is
-      preselected. */
+      participants are outside (no location question). */
   const closeSoon = () => {
     if (closeTimer.current) return;
     closeTimer.current = setTimeout(onDismiss, 350);
@@ -291,16 +276,6 @@ export function SoloPicker({
     // A risky departure keeps the panel open for the warning below.
     if (state !== 'following') closeSoon();
   };
-
-  const pickTarget = (minutes: number) => {
-    setTarget(minutes);
-    onPickTarget(minutes);
-  };
-
-  /** Duration chips: the usual levels + the suggestion (deduplicated). */
-  const targetChoices = Array.from(
-    new Set([5, 15, 30, 60, 120, ...(suggestedMinutes ? [suggestedMinutes] : [])])
-  ).sort((a, b) => a - b);
 
   /** Checks/unchecks a participant (at least one must remain). */
   const toggleParticipant = (who: Participant) => {
@@ -344,35 +319,6 @@ export function SoloPicker({
           </Text>
         </View>
       ) : null}
-      {/* Target level: pre-filled by the suggestion, changeable in one tap. */}
-      <SectionTitle>
-        OBJECTIF DE DURÉE ?{suggestedMinutes ? ` (SUGGÉRÉ : ${suggestedMinutes} MIN)` : ''}
-      </SectionTitle>
-      <View style={styles.row}>
-        {targetChoices.map((minutes) => {
-          const selected = target === minutes;
-          return (
-            <Pressable
-              key={minutes}
-              onPress={() => pickTarget(minutes)}
-              style={[
-                styles.targetChip,
-                {
-                  backgroundColor: selected ? colors.accent : colors.background,
-                  borderColor: selected ? colors.accent : colors.border,
-                },
-              ]}>
-              <Text
-                style={[
-                  styles.targetChipText,
-                  { color: selected ? colors.accentText : colors.text },
-                ]}>
-                {minutes >= 60 ? `${minutes / 60} H` : `${minutes}`}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
       {/* Participants are always outside: no location question. */}
       <ParticipantsRow value={participants} onToggle={toggleParticipant} />
     </Animated.View>
@@ -441,16 +387,5 @@ const styles = StyleSheet.create({
   warningText: {
     fontSize: 6.5,
     lineHeight: 11,
-  },
-  targetChip: {
-    flex: 1,
-    borderWidth: 2,
-    borderRadius: 2,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  targetChipText: {
-    fontSize: 7,
   },
 });

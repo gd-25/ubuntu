@@ -13,21 +13,16 @@ import {
   formatChrono,
   formatDuration,
   formatVolume,
-  KIND_LABELS,
   secondsSince,
 } from '@/lib/format';
 import { calmPercentNow } from '@/lib/calm-trend';
 import type { ObservedKind, Session, VocalEpisode } from '@/lib/types';
 
-/** An episode whose ended_at moved < 6 s ago is still running
-    (the agent extends it every 2 s during the vocalization). */
-const ONGOING_THRESHOLD_MS = 6_000;
-
 /**
  * Panel for the running alone session (Pokémon dialog box,
  * at the top of the HOME screen). Answers "is everything OK right now?":
- * silence counter as the central element, exponential timeline (last
- * minute = right half), calm trend, key stats, last 5 episodes with clip.
+ * calm trend first, then the exponential timeline (last minute = right
+ * half), key stats and the last 5 episodes with clip.
  * Also used for night sessions (noises logged, no video).
  */
 export function SessionPanel({
@@ -85,15 +80,6 @@ export function SessionPanel({
     const maxSilence = Math.max(...allGaps);
     const avgSilence = allGaps.reduce((a, b) => a + b, 0) / allGaps.length;
 
-    const last = active[active.length - 1] ?? null;
-    const ongoing =
-      last && now - new Date(last.ended_at).getTime() < ONGOING_THRESHOLD_MS ? last : null;
-    /** Close relapses: episodes started in the last 2 minutes. */
-    const recentBursts = active.filter(
-      (e) => now - new Date(e.started_at).getTime() < 120_000
-    ).length;
-
-    const elapsed = Math.max(1, (now - startMs) / 1000);
     const calmPercent = calmPercentNow(active, startMs, now);
 
     return {
@@ -102,17 +88,10 @@ export function SessionPanel({
       avgRms,
       maxSilence,
       avgSilence,
-      runningSilence,
-      ongoing,
-      recentBursts,
       calmPercent,
-      elapsed,
     };
   }, [episodes, session.started_at, now]);
 
-  // The counter turns greener as the silence lasts.
-  const silenceColor =
-    stats.runningSilence < 60 ? colors.textSecondary : colors.success;
   const lastFive = [...stats.active].reverse().slice(0, 5);
 
   return (
@@ -139,43 +118,8 @@ export function SessionPanel({
           {formatChrono(secondsSince(session.started_at, now))}
         </Text>
       </View>
-      <Text style={[styles.detail, { color: colors.textSecondary }]}>
-        {isNight ? 'NUIT DEPUIS' : 'SEUL DEPUIS'} {formatDuration(stats.elapsed).toUpperCase()} ·{' '}
-        {Math.round(stats.calmPercent)}%
-      </Text>
-
-      {/* --------- The central block: ongoing silence OR ongoing vocalization */}
-      {stats.ongoing ? (
-        <View
-          style={[styles.silenceBox, { backgroundColor: colors.card, borderColor: colors.danger }]}>
-          <Text style={[styles.silenceLabel, { color: colors.danger }]}>VOCALISE EN COURS</Text>
-          <Text style={[styles.ongoingValue, { color: colors.danger }]}>
-            {(KIND_LABELS[stats.ongoing.kind] ?? '').toUpperCase()} ·{' '}
-            {formatDuration(
-              episodeDurationSeconds(stats.ongoing.started_at, stats.ongoing.ended_at)
-            ).toUpperCase()}
-            {formatVolume(stats.ongoing.peak_rms) ? ` · ${formatVolume(stats.ongoing.peak_rms)}` : ''}
-          </Text>
-          {stats.recentBursts > 1 ? (
-            <Text style={[styles.silenceSub, { color: colors.textSecondary }]}>
-              {stats.recentBursts}E REPRISE EN 2 MIN
-            </Text>
-          ) : null}
-        </View>
-      ) : (
-        <View
-          style={[
-            styles.silenceBox,
-            { backgroundColor: colors.cardAlt, borderColor: colors.border },
-          ]}>
-          <Text style={[styles.silenceLabel, { color: colors.textSecondary }]}>
-            SILENCIEUX DEPUIS
-          </Text>
-          <Text style={[styles.silenceValue, { color: silenceColor }]}>
-            {formatChrono(stats.runningSilence)}
-          </Text>
-        </View>
-      )}
+      {/* Calm % over time, the percentage at the end of the line. */}
+      <CalmTrendChart episodes={stats.active} sessionStart={session.started_at} nowMs={now} />
 
       {/* Exponential timeline: the last minute = the right half. */}
       <EpisodeTimeline
@@ -185,9 +129,6 @@ export function SessionPanel({
         nowMs={now}
         scale="octave"
       />
-
-      {/* Calm % over time: is the session settling or slipping? */}
-      <CalmTrendChart episodes={stats.active} sessionStart={session.started_at} nowMs={now} />
 
       {/* ------------------------------------------------- Stats (2 × 2) */}
       <View style={styles.statGrid}>
@@ -206,20 +147,22 @@ export function SessionPanel({
       </View>
 
       {/* -------------------------- The last 5 episodes, with clip */}
-      {lastFive.map((episode) => (
-        <EpisodeRow key={episode.id} episode={episode} />
-      ))}
-      {stats.active.length > 0 ? (
-        <Pressable onPress={onOpenDetail} hitSlop={6} style={styles.seeAll}>
-          <Text style={[styles.seeAllText, { color: colors.accent }]}>
-            VOIR TOUT ({stats.active.length}) →
+      <View style={styles.episodes}>
+        {lastFive.map((episode) => (
+          <EpisodeRow key={episode.id} episode={episode} />
+        ))}
+        {stats.active.length > 0 ? (
+          <Pressable onPress={onOpenDetail} hitSlop={6} style={styles.seeAll}>
+            <Text style={[styles.seeAllText, { color: colors.accent }]}>
+              VOIR TOUT ({stats.active.length}) →
+            </Text>
+          </Pressable>
+        ) : (
+          <Text style={[styles.noEpisode, { color: colors.textSecondary }]}>
+            AUCUNE VOCALISE POUR L&apos;INSTANT 🎉
           </Text>
-        </Pressable>
-      ) : (
-        <Text style={[styles.noEpisode, { color: colors.textSecondary }]}>
-          AUCUNE VOCALISE POUR L&apos;INSTANT 🎉
-        </Text>
-      )}
+        )}
+      </View>
 
       {/* ------------------------------------ Quick entry + TERMINER */}
       <View style={styles.quickRow}>
@@ -283,7 +226,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     padding: Spacing.md,
     paddingBottom: Spacing.md + 2,
-    gap: 8,
+    gap: 14,
     zIndex: 120,
   },
   header: {
@@ -303,29 +246,6 @@ const styles = StyleSheet.create({
   detail: {
     fontSize: 7,
     lineHeight: 12,
-  },
-  silenceBox: {
-    borderWidth: 2,
-    borderRadius: 2,
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    gap: 6,
-  },
-  silenceLabel: {
-    fontSize: 7,
-  },
-  silenceValue: {
-    fontSize: 22,
-    fontVariant: ['tabular-nums'],
-  },
-  ongoingValue: {
-    fontSize: 11,
-    lineHeight: 16,
-    textAlign: 'center',
-  },
-  silenceSub: {
-    fontSize: 6.5,
   },
   statGrid: {
     flexDirection: 'row',
@@ -350,6 +270,9 @@ const styles = StyleSheet.create({
   },
   statSub: {
     fontSize: 7,
+  },
+  episodes: {
+    gap: 8,
   },
   seeAll: {
     alignSelf: 'center',

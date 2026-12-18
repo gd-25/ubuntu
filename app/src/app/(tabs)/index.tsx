@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvatarSprite, type AvatarSpots } from '@/components/avatar-sprite';
 import { GridDots } from '@/components/grid-dots';
 import { ActionGrid } from '@/components/home/action-grid';
+import { CareModal } from '@/components/home/care-modal';
 import { SessionPanel } from '@/components/home/session-panel';
 import { SoloPicker } from '@/components/home/solo-picker';
 import { HouseMap } from '@/components/house-map';
@@ -32,7 +33,7 @@ import {
   OBSERVED_LABELS,
   secondsSince,
 } from '@/lib/format';
-import { DEFAULT_GOALS, fetchGoals, suggestTargetMinutes, type Goals } from '@/lib/goals';
+import { DEFAULT_GOALS, fetchGoals, type Goals } from '@/lib/goals';
 import {
   BASKET_HOME,
   computeTransition,
@@ -117,6 +118,7 @@ export default function HouseScreen() {
   const [toast, setToast] = useState<string | null>(null);
   /** Departure-state mini-picker, shown right after the SOLO start. */
   const [soloPickerFor, setSoloPickerFor] = useState<string | null>(null);
+  const [careOpen, setCareOpen] = useState(false);
   /** Session panel reduced to the top-right badge (tap outside the panel);
       tapping the badge reopens it. Every new session opens expanded. */
   const [panelMinimised, setPanelMinimised] = useState(false);
@@ -129,8 +131,6 @@ export default function HouseScreen() {
   const [todaySoloMinutes, setTodaySoloMinutes] = useState(0);
   /** Daily goals (configurable in Settings). */
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
-  /** Suggested level for the next session (derived from the last 3). */
-  const [suggestedTarget, setSuggestedTarget] = useState<number | null>(null);
   const [recap, setRecap] = useState<SessionSummary | null>(null);
   /** Exercise / unavoidable for the session that just ended (RECAP modal). */
   const [recapExercise, setRecapExercise] = useState(true);
@@ -148,14 +148,12 @@ export default function HouseScreen() {
   const objectPosRef = useRef(objectPos);
   const activeSessionRef = useRef(activeSession);
   const activeWalkRef = useRef(activeWalk);
-  const suggestedTargetRef = useRef(suggestedTarget);
   useEffect(() => {
     positionsRef.current = positions;
     objectPosRef.current = objectPos;
     activeSessionRef.current = activeSession;
     activeWalkRef.current = activeWalk;
-    suggestedTargetRef.current = suggestedTarget;
-  }, [positions, objectPos, activeSession, activeWalk, suggestedTarget]);
+  }, [positions, objectPos, activeSession, activeWalk]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
@@ -199,7 +197,6 @@ export default function HouseScreen() {
       walkRes,
       soloRes,
       dogGoals,
-      nextTarget,
     ] = await Promise.all([
       supabase.from('avatar_positions').select('*').eq('dog_id', dog.id),
       supabase.from('object_positions').select('*').eq('dog_id', dog.id),
@@ -232,7 +229,6 @@ export default function HouseScreen() {
         .eq('kind', 'solo')
         .gte('started_at', todayStart.toISOString()),
       fetchGoals(dog.id),
-      suggestTargetMinutes(dog.id),
     ]);
 
     const session = (sessionRes.data?.[0] as Session | undefined) ?? null;
@@ -278,7 +274,6 @@ export default function HouseScreen() {
       walk: (walkRes.data?.[0] as Activity | undefined) ?? null,
       todaySoloMinutes: Math.round(soloSeconds / 60),
       goals: dogGoals,
-      suggestedTarget: nextTarget,
     };
   }, [dog]);
 
@@ -292,7 +287,6 @@ export default function HouseScreen() {
     setActiveWalk(snapshot.walk);
     setTodaySoloMinutes(snapshot.todaySoloMinutes);
     setGoals(snapshot.goals);
-    setSuggestedTarget(snapshot.suggestedTarget);
   }, []);
 
   useFocusEffect(
@@ -533,9 +527,6 @@ export default function HouseScreen() {
               is_exercise: true,
               greg_location: 'dehors',
               fiona_location: 'dehors',
-              // The suggested level is sent as the default goal; the SoloPicker
-              // lets you pick another one right after.
-              target_minutes: suggestedTargetRef.current,
             }
           : {
               dog_id: dog.id,
@@ -704,24 +695,6 @@ export default function HouseScreen() {
       if (error) console.warn('Exercise toggle not saved:', error.message);
     },
     [recap, recapExercise]
-  );
-
-  /** Target duration chosen in the SoloPicker (the level aimed for). */
-  const pickTargetMinutes = useCallback(
-    async (minutes: number) => {
-      const sessionId = soloPickerFor;
-      if (!sessionId) return;
-      Haptics.selectionAsync();
-      setActiveSession((prev) =>
-        prev && prev.id === sessionId ? { ...prev, target_minutes: minutes } : prev
-      );
-      const { error } = await supabase
-        .from('sessions')
-        .update({ target_minutes: minutes })
-        .eq('id', sessionId);
-      if (error) console.warn('Target duration not saved:', error.message);
-    },
-    [soloPickerFor]
   );
 
   /**
@@ -957,16 +930,12 @@ export default function HouseScreen() {
         </Animated.View>
       ) : null}
 
-      {/* The work tool: DODO and SOLO, in the green space
-          (hidden when a panel takes the top of the screen) */}
-      {!activeSession && !soloPickerFor ? (
+      {/* The work tool: DODO, GARDE and SOLO, in the green space (hidden
+          while a panel takes the top of the screen, back when the session
+          panel is minimised into the badge) */}
+      {(!activeSession || panelMinimised) && !soloPickerFor ? (
         <View style={[styles.actionsWrap, { top: panelTop }]}>
-          <ActionGrid
-            onSolo={startSolo}
-            onNight={startNight}
-            todaySoloMinutes={todaySoloMinutes}
-            goals={goals}
-          />
+          <ActionGrid onNight={startNight} onCare={() => setCareOpen(true)} onSolo={startSolo} />
         </View>
       ) : null}
 
@@ -975,10 +944,8 @@ export default function HouseScreen() {
       {soloPickerFor ? (
         <SoloPicker
           top={panelTop + 22}
-          suggestedMinutes={suggestedTarget}
           onPickState={pickDepartureState}
           onPickParticipants={pickParticipants}
-          onPickTarget={pickTargetMinutes}
           onDismiss={() => setSoloPickerFor(null)}
         />
       ) : null}
@@ -1009,6 +976,13 @@ export default function HouseScreen() {
         />
       ) : null}
 
+      <CareModal
+        visible={careOpen}
+        topOffset={panelTop}
+        dogId={dog?.id ?? null}
+        onClose={() => setCareOpen(false)}
+        onSaved={showToast}
+      />
       {/* End-of-session recap */}
       <Modal visible={!!recap} transparent animationType="fade" onRequestClose={() => setRecap(null)}>
         <View style={[styles.modalBackdrop, { paddingTop: panelTop }]}>

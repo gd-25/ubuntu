@@ -4,37 +4,28 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Text } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { Goals } from '@/lib/goals';
 
 /**
- * The home screen as a work tool: two buttons in the green space above
- * the forest. DODO starts a night session (noises logged, no video), SOLO
- * an alone session (instant start).
+ * The home screen as a work tool: three buttons in the green space above
+ * the forest. DODO starts a night session (noises logged, no video), GARDE
+ * logs a dog-sitting, SOLO starts an alone session (instant start). They
+ * stay reachable while a session panel is minimised.
  */
 export function ActionGrid({
-  onSolo,
   onNight,
-  todaySoloMinutes,
-  goals,
+  onCare,
+  onSolo,
 }: {
-  onSolo: () => void;
   onNight: () => void;
-  /** Alone minutes accumulated today. */
-  todaySoloMinutes: number;
-  /** Daily goals (configurable in Settings). */
-  goals: Goals;
+  onCare: () => void;
+  onSolo: () => void;
 }) {
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.grid}>
       <View style={styles.row}>
-        <ActionButton emoji="🌙" label="DODO" badge="SANS VIDÉO" onPress={onNight} />
-        <ActionButton
-          emoji="🚪"
-          label="SOLO"
-          badge={`${todaySoloMinutes}/${goals.soloMinutes} MIN`}
-          badgeDone={todaySoloMinutes >= goals.soloMinutes}
-          onPress={onSolo}
-        />
+        <ActionButton emoji="🌙" label="DODO" onPress={onNight} />
+        <ActionButton emoji="🤝" label="GARDE" onPress={onCare} />
+        <ActionButton emoji="🚪" label="SOLO" onPress={onSolo} />
       </View>
     </Animated.View>
   );
@@ -43,14 +34,10 @@ export function ActionGrid({
 function ActionButton({
   emoji,
   label,
-  badge,
-  badgeDone,
   onPress,
 }: {
   emoji: string;
   label: string;
-  badge?: string;
-  badgeDone?: boolean;
   onPress: () => void;
 }) {
   const colors = useTheme();
@@ -74,11 +61,6 @@ function ActionButton({
         minimumFontScale={0.7}>
         {label}
       </Text>
-      {badge ? (
-        <Text style={[styles.badge, { color: badgeDone ? colors.success : colors.textSecondary }]}>
-          {badge}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
@@ -95,7 +77,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 8,
     borderWidth: 3,
     borderRadius: 2,
     paddingVertical: 14,
@@ -106,8 +88,5 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 9,
-  },
-  badge: {
-    fontSize: 6.5,
   },
 });

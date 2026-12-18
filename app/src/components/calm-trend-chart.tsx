@@ -1,24 +1,25 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import { Text } from '@/components/text';
 import { useTheme } from '@/hooks/use-theme';
 import { calmTrend } from '@/lib/calm-trend';
 import type { VocalEpisode } from '@/lib/types';
 
-const HEIGHT = 56;
-/** Room for the "100" / "50" axis labels on the left. */
-const AXIS_W = 22;
-/** The y axis shows 50..100 %: below 50 the line sits on the floor. */
+const HEIGHT = 64;
+/** Room on the right for the end label ("87% ↗"). */
+const LABEL_W = 58;
+/** The y range is 50..100 %: below 50 the line sits on the floor. */
 const Y_MIN = 50;
 /** The "successful session" line (history: ≥ 90 % calm = green dot). */
 const GOAL_PERCENT = 90;
+const PAD_Y = 6;
 
 /**
- * Live trend of the calm percentage, between the episode timeline and the
- * stats of the session panel: one line, its value at the right end. Tells
- * whether the session is settling (rising) or slipping (falling).
+ * Live trend of the calm percentage, at the top of the session panel: one
+ * line, no axis, the current value and its direction at the end of the line.
+ * Tells whether the session is settling (rising) or slipping (falling).
  */
 export function CalmTrendChart({
   episodes,
@@ -40,75 +41,68 @@ export function CalmTrendChart({
     [episodes, startMs, nowMs]
   );
 
-  const plotW = Math.max(0, width - AXIS_W);
+  const plotW = Math.max(0, width - LABEL_W);
   const spanMs = Math.max(1, nowMs - startMs);
-  const x = (offsetMs: number) => AXIS_W + (offsetMs / spanMs) * plotW;
+  const x = (offsetMs: number) => (offsetMs / spanMs) * plotW;
   const y = (percent: number) =>
-    2 + (1 - (Math.max(Y_MIN, percent) - Y_MIN) / (100 - Y_MIN)) * (HEIGHT - 4);
+    PAD_Y + (1 - (Math.max(Y_MIN, percent) - Y_MIN) / (100 - Y_MIN)) * (HEIGHT - 2 * PAD_Y);
 
+  const last = curve[curve.length - 1] ?? null;
   const linePath =
     curve.length > 1
-      ? curve.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.offsetMs).toFixed(1)},${y(p.percent).toFixed(1)}`).join(' ')
+      ? curve
+          .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.offsetMs).toFixed(1)},${y(p.percent).toFixed(1)}`)
+          .join(' ')
       : null;
-  const last = curve[curve.length - 1] ?? null;
   const lineColor = last && last.percent < GOAL_PERCENT ? colors.danger : colors.success;
+  // Direction over the last ~eighth of the session.
   const trend =
     curve.length > 6 ? last!.percent - curve[Math.max(0, curve.length - 7)].percent : 0;
-  const trendLabel = trend > 0.5 ? '↗ EN HAUSSE' : trend < -0.5 ? '↘ EN BAISSE' : '→ STABLE';
+  const arrow = trend > 0.5 ? '↗' : trend < -0.5 ? '↘' : '→';
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>CALME AU FIL DU TEMPS</Text>
-        {last ? (
-          <Text style={[styles.label, { color: colors.text }]}>
-            {Math.round(last.percent)}% · {trendLabel}
-          </Text>
-        ) : null}
-      </View>
-      <View style={{ height: HEIGHT }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {width > 0 ? (
-          <Svg width={width} height={HEIGHT}>
-            <Rect
-              x={AXIS_W}
-              y={0}
-              width={plotW}
-              height={HEIGHT}
-              fill={colors.cardAlt}
-              stroke={colors.border}
-              strokeWidth={1}
+    <View
+      style={[styles.container, { backgroundColor: colors.cardAlt, borderColor: colors.border }]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width - 4)}>
+      {width > 0 ? (
+        <Svg width={width} height={HEIGHT}>
+          {/* 90 % goal line, dotted and recessive. */}
+          <Line
+            x1={0}
+            x2={plotW}
+            y1={y(GOAL_PERCENT)}
+            y2={y(GOAL_PERCENT)}
+            stroke={colors.textSecondary}
+            strokeOpacity={0.6}
+            strokeWidth={1}
+            strokeDasharray="3,3"
+          />
+          {linePath ? (
+            <Path
+              d={linePath}
+              stroke={lineColor}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              fill="none"
             />
-            {/* 90 % goal line, dotted and recessive. */}
-            <Line
-              x1={AXIS_W}
-              x2={width}
-              y1={y(GOAL_PERCENT)}
-              y2={y(GOAL_PERCENT)}
-              stroke={colors.textSecondary}
-              strokeWidth={1}
-              strokeDasharray="3,3"
-            />
-            {linePath ? (
-              <Path
-                d={linePath}
-                stroke={lineColor}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                fill="none"
-              />
-            ) : null}
-          </Svg>
-        ) : null}
-        <Text style={[styles.axis, { top: 0, color: colors.textSecondary }]}>100</Text>
-        <Text style={[styles.axis, { top: y(GOAL_PERCENT) - 4, color: colors.textSecondary }]}>
-          90
-        </Text>
-        <Text style={[styles.axis, { bottom: 0, color: colors.textSecondary }]}>50</Text>
-      </View>
-      {curve.length <= 1 ? (
-        <Text style={[styles.label, { color: colors.textSecondary }]}>
-          LA COURBE DÉMARRE APRÈS 1 MIN
+          ) : null}
+          {last ? (
+            <Circle cx={x(last.offsetMs)} cy={y(last.percent)} r={4} fill={lineColor} />
+          ) : null}
+        </Svg>
+      ) : null}
+      {last && width > 0 ? (
+        <Text
+          style={[
+            styles.value,
+            {
+              color: colors.text,
+              left: plotW + 8,
+              top: Math.min(HEIGHT - 14, Math.max(2, y(last.percent) - 7)),
+            },
+          ]}>
+          {Math.round(last.percent)}% {curve.length > 1 ? arrow : ''}
         </Text>
       ) : null}
     </View>
@@ -117,19 +111,14 @@ export function CalmTrendChart({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 4,
+    height: HEIGHT + 4,
+    borderWidth: 2,
+    borderRadius: 2,
+    justifyContent: 'center',
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  label: {
-    fontSize: 6,
-  },
-  axis: {
+  value: {
     position: 'absolute',
-    left: 0,
-    fontSize: 5.5,
+    fontSize: 10,
+    fontVariant: ['tabular-nums'],
   },
 });
